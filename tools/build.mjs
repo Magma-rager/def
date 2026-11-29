@@ -5,6 +5,10 @@ import { build } from 'esbuild';
 import fs from 'node:fs';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import path from 'node:path';
+
+const outDir = process.env.SB_BUILD_DIR || 'dist';
+const output = (file) => path.join(outDir, file);
 
 // Build stamp shown on the title screen: build date plus the commit it was built from
 // ("+" when built with uncommitted changes). Not a version number.
@@ -31,7 +35,7 @@ const FONTS = `<style>${fontCss}</style>`;
 const res = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', target: ['es2020', 'safari15'], write: false, legalComments: 'none', charset: 'utf8', define: { __BUILD__: JSON.stringify(BUILD) } });
 const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const css = fs.readFileSync('src/styles.css', 'utf8');
-fs.mkdirSync('dist', { recursive: true });
+fs.mkdirSync(outDir, { recursive: true });
 
 const full = `<!doctype html>
 <html lang="en">
@@ -57,7 +61,7 @@ ${FONTS}
 </body>
 </html>
 `;
-fs.writeFileSync('dist/index.html', full);
+fs.writeFileSync(output('index.html'), full);
 
 const fragment = `<meta charset="utf-8">
 <title>SIGNAL//BREAK</title>
@@ -66,7 +70,7 @@ ${FONTS}
 <div id="app"></div>
 <script>${js}</script>
 `;
-fs.writeFileSync('dist/artifact.html', fragment);
+fs.writeFileSync(output('artifact.html'), fragment);
 
 // Page used inside native wrappers (iOS app): no manifest, icon or service worker links.
 const app = `<!doctype html>
@@ -84,19 +88,19 @@ ${FONTS}
 </body>
 </html>
 `;
-fs.writeFileSync('dist/app.html', app);
+fs.writeFileSync(output('app.html'), app);
 
 // Web app files: the page is self-contained, so these are everything it needs offline. The
 // storage mirror (.github/workflows/mirror.yml) uploads the same files.
 const WEB = ['manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
-for (const f of WEB) fs.copyFileSync(`public/${f}`, `dist/${f}`);
+for (const f of WEB) fs.copyFileSync(`public/${f}`, output(f));
 // The cache name is a hash of the cached files, so a new build replaces the cache and an
 // unchanged one keeps it.
 const hash = createHash('sha256').update(full);
-for (const f of WEB) hash.update(fs.readFileSync(`dist/${f}`));
+for (const f of WEB) hash.update(fs.readFileSync(output(f)));
 const version = hash.digest('hex').slice(0, 12);
 const pageHash = createHash('sha256').update(full).digest('hex');
-fs.writeFileSync('dist/sw.js', `// Offline cache for SIGNAL//BREAK. Installed on the first online launch; afterwards the game
+fs.writeFileSync(output('sw.js'), `// Offline cache for SIGNAL//BREAK. Installed on the first online launch; afterwards the game
 // starts from the cache, with or without a connection. A new build installs in the background
 // and is used from the next launch.
 const BUILD = '${version}';

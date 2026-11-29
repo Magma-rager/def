@@ -50,6 +50,7 @@ export function titleScreen(app, root) {
   menu.append(btn(t('Museum'), () => app.openMuseum(), ''));
   menu.append(btn(t('How to Play'), () => app.howToPlay(), ''));
   menu.append(btn(t('Settings'), () => app.openSettings(), ''));
+  if (app.desktop) menu.append(btn(t('Quit to Desktop'), () => app.requestDesktopQuit(), ''));
   const m = app.meta;
   // Language switch, always visible on the title screen.
   const langs = h('div', { class: 'lang-switch', role: 'group', 'aria-label': t('Language') }, ...LANGS.map((l) => {

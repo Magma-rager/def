@@ -1,6 +1,7 @@
 // SIGNAL//BREAK — application shell: routing between screens, overlays, saving, main loop.
 import { Run } from './engine/run.js';
 import { Save } from './engine/save.js';
+import { makeTransfer, MAX_TRANSFER_BYTES, parseTransfer } from './engine/saveTransfer.js';
 import { addRunRecipe, canStartWith } from './engine/progression.js';
 import { AudioEngine } from './audio/audio.js';
 import { CARDS } from './data/cards.js';
@@ -33,6 +34,7 @@ function sortDeck(run) {
 class App {
   constructor(root) {
     this.root = root;
+    this.desktop = window.signalBreakDesktop || null;
     this.settings = Save.loadSettings();
     setLang(this.settings.lang || detectLang(typeof navigator !== 'undefined' ? navigator.languages || [navigator.language] : []));
     this.meta = Save.loadMeta();
@@ -153,6 +155,63 @@ class App {
     return true;
   }
   saveMeta() { return this.storageNotice(Save.saveMeta(this.meta)); }
+  saveBeforeExit() {
+    return this.storageNotice(Save.healthy()) && this.save() && this.storageNotice(Save.saveSettings(this.settings));
+  }
+  requestDesktopQuit() {
+    if (!this.desktop || this.quitOpen) return;
+    this.quitOpen = true;
+    const close = this.modal(h('div', { class: 'panel' },
+      h('h2', {}, t('Quit to Desktop?')),
+      h('p', {}, this.battle ? t('Your run will resume from the start of this encounter.') : t('Your current checkpoint will be kept.')),
+      h('div', { class: 'row-btns end' },
+        btn(t('Cancel'), () => close(), 'primary'),
+        btn(t('Save & quit'), () => {
+          if (this.saveBeforeExit()) { this.desktop.quit(); return; }
+          this.confirm(t('Quit without saving?'), t('The last successfully saved checkpoint will be kept.'), t('Quit without saving'), () => this.desktop.quit());
+        }, ''))), { dismiss: true, onClose: () => { this.quitOpen = false; } });
+  }
+  async exportSave() {
+    if (!this.saveBeforeExit()) return;
+    const data = Save.exportProfile();
+    const text = data && makeTransfer(data);
+    if (!text || new TextEncoder().encode(text).length > MAX_TRANSFER_BYTES) {
+      this.toast(t('Save export failed.'));
+      return;
+    }
+    if (this.desktop) {
+      try {
+        const result = await this.desktop.writeSave(text);
+        if (result.error) this.toast(t('Save export failed.'));
+        else if (result.saved) this.toast(t('Save exported.'));
+      } catch { this.toast(t('Save export failed.')); }
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const link = h('a', { href: url, download: 'SignalBreak-save.json' });
+    this.root.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  async chooseDesktopSave() {
+    try {
+      const result = await this.desktop.readSave();
+      if (result.error) this.toast(t('Could not read the save file.'));
+      else if (result.text !== undefined) this.confirmSaveImport(result.text);
+    } catch { this.toast(t('Could not read the save file.')); }
+  }
+  confirmSaveImport(text) {
+    const profile = parseTransfer(text);
+    if (!profile) { this.toast(t('This file is not a supported SIGNAL//BREAK save.')); return; }
+    const previous = Save.transferSnapshot();
+    this.confirm(t('Import save?'), t('This replaces the current run, Museum records and settings on this device. Export a copy first to keep them.'),
+      t('Replace save'), () => {
+        const result = Save.importProfile(profile, previous);
+        if (result === 'saved' || result === 'pending') location.reload();
+        else this.toast(result === 'changed' ? t('This save changed in another tab. Reload the last checkpoint.') : t('Save import failed.'));
+      });
+  }
   announceProgress() {
     const n = this.progressNotice.size;
     if (!n) return;
@@ -222,6 +281,7 @@ class App {
   start() {
     this.preloadFonts();
     this.show(S.titleScreen);
+    this.desktop?.onCloseRequested(() => this.requestDesktopQuit());
   }
 
   newRunFlow() {
@@ -420,6 +480,7 @@ class App {
         btn(t('How to play'), () => this.howToPlay(), ''),
         btn(t('Settings'), () => this.openSettings(), ''),
         btn(t('Save & quit to title'), () => { if (this.save()) { close(); this.toTitle(); } }, ''),
+        this.desktop ? btn(t('Quit to Desktop'), () => this.requestDesktopQuit(), '') : null,
         this.run ? btn(t('Abandon run'), () => this.confirm(t('Abandon this run?'), t('It will be recorded as abandoned in the Museum.'), t('Abandon'), () => { close(); this.closeAllModals(); this.endRun('abandoned'); }), 'danger') : null)),
     { dismiss: true, onClose: () => { this.pauseOpen = false; this.resume(); } });
   }
@@ -577,6 +638,16 @@ class App {
         b.addEventListener('click', () => this.setLanguage(l.id));
         return b;
       })));
+    const canTransfer = this.desktop || /^https?:$/.test(location.protocol) || location.protocol === 'file:';
+    const fileInput = !canTransfer || this.desktop ? null : h('input', { type: 'file', accept: '.json,application/json', hidden: true,
+      'aria-label': t('Import save'), onchange: async (event) => {
+        const file = event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        if (file.size > MAX_TRANSFER_BYTES) { this.toast(t('Could not read the save file.')); return; }
+        try { this.confirmSaveImport(await file.text()); }
+        catch { this.toast(t('Could not read the save file.')); }
+      } });
     this.settingsOpen = true;
     const close = this.modal(h('div', { class: 'panel' },
       h('h2', {}, t('Settings')),
@@ -588,6 +659,10 @@ class App {
       toggle('hints', t('Tutorial hints')),
       toggle('relaxed', t('Assist: relaxed enemy speed (−25% enemy ATB; Flow rules unchanged)')),
       toggle('tactical', t('Tactical timing: enemies slow to 25% while you choose your next command in a combo'), () => { if (this.battle) this.battle.combat.tactical = !!s.tactical; }),
+      fileInput,
+      canTransfer ? h('div', { class: 'row-btns' },
+        btn(t('Export save'), () => this.exportSave(), 'small'),
+        btn(t('Import save'), () => this.desktop ? this.chooseDesktopSave() : fileInput.click(), 'small')) : null,
       h('div', { class: 'row-btns' },
         btn(t('Replay tutorial hints'), () => {
           // every lesson shows again at its moment in the next battles; runs, unlocks and records stay

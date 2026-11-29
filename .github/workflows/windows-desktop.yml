@@ -1,0 +1,89 @@
+name: Windows desktop
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/adoring-newton-e9l4sf]
+    paths:
+      - '.github/workflows/windows-desktop.yml'
+      - 'desktop/**'
+      - 'src/**'
+      - 'public/**'
+      - 'tests/**'
+      - 'tools/**'
+      - 'package*.json'
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - name: Install and run engine tests
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm --prefix desktop ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm test
+      - name: Build the desktop ZIP twice and compare checksums
+        run: |
+          npm --prefix desktop run package -- win32 x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $archive = (Get-ChildItem desktop/out/SignalBreak-*-Windows-x64.zip).FullName
+          $length = (Get-Item $archive).Length
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash
+          npm --prefix desktop run package -- win32 x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-Item $archive).Length -ne $length -or (Get-FileHash $archive -Algorithm SHA256).Hash -ne $hash) {
+            throw 'The two clean package runs produced different ZIPs.'
+          }
+          Expand-Archive $archive desktop/out/extracted
+          $exe = (Resolve-Path desktop/out/extracted/SignalBreak/SignalBreak.exe).Path
+          $meta = (Get-Item $exe).VersionInfo
+          if ($meta.ProductName -ne 'SIGNAL//BREAK' -or $meta.OriginalFilename -ne 'SignalBreak.exe' -or !$meta.FileVersion) {
+            throw "Unexpected version metadata for $exe"
+          }
+          "SB_ELECTRON=$exe" >> $env:GITHUB_ENV
+          "Win32 executable metadata: $($meta.ProductName) | $($meta.FileVersion) | $($meta.OriginalFilename)"
+          "Portable SHA-256: $hash"
+      - name: Browser transfer, offline launch and native close
+        run: |
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node desktop/node_modules/playwright/cli.js install chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node desktop/smoke.mjs "$env:SB_ELECTRON" desktop/out/smoke
+      - name: Play a complete offline campaign from the extracted Windows app
+        env:
+          SB_CAMPAIGN_OFFLINE: '1'
+          SB_MINUTES: '32'
+        run: node tools/accept8.mjs campaign en 1180 780 desktop/out/acceptance
+      - name: Archive test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SignalBreak-Windows-verification
+          path: |
+            desktop/out/smoke
+            desktop/out/acceptance
+          if-no-files-found: warn
+      - name: Archive the verified portable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: SignalBreak-Windows-x64
+          path: |
+            desktop/out/SignalBreak-*-Windows-x64.zip
+            desktop/out/SignalBreak-*-Windows-x64.zip.sha256
+          if-no-files-found: error
+          compression-level: 0

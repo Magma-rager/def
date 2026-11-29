@@ -2,3 +2,5 @@ node_modules/
 *.log
 milestone-out/
 accept*-out/
+
+desktop/out/

@@ -13,6 +13,7 @@
 // Scenario G defaults to a fresh profile and the quick policy. SB_MINUTES bounds the run. Optional
 // SB_CAMPAIGN_PROFILE loads a disclosed historical record; SB_CAMPAIGN_STARTER selects an earned starter
 // in the menu; SB_CAMPAIGN_FOCUS prefers that tag in normal offers and uses visible-hand tactics.
+// SB_ELECTRON points to an extracted desktop executable for the same campaign with mouse input.
 //
 // Disclosed fixtures (ui mode, initialisation only — never an outcome):
 //  · a returning player's profile (every lesson learned except the Phase 8 technique lesson);
@@ -27,6 +28,8 @@
 // Everything after that is a tap; the checks read what the engine and the page recorded.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { installUiPolicy, uiDecision, uiPerform } from './lib/uibot.mjs';
 import { RU } from '../src/i18n/ru.js';
 import { LESSON_KEYS } from '../src/ui/lessons.js';
@@ -135,16 +138,20 @@ function EVENTS_FIRST(run) {
 }
 
 // ═══════════════════════════ browser modes ═══════════════════════════
-const { chromium } = createRequire(import.meta.url)('playwright');
+const executable = process.env.SB_ELECTRON;
+const { chromium, _electron } = createRequire(executable ? new globalThis.URL('../desktop/package.json', import.meta.url) : import.meta.url)('playwright');
 const LANG = process.argv[3] || 'en';
 const W = +(process.argv[4] || (MODE === 'campaign' ? 1180 : 844));
 const H = +(process.argv[5] || (MODE === 'campaign' ? 820 : 390));
 const outDir = process.argv[6] || 'accept8-out';
 const L = (s) => (LANG === 'ru' && RU.ui[s] !== undefined ? RU.ui[s] : s);
-const URL = process.env.SB_URL || 'http://localhost:8123/index.html';
+const URL = executable ? 'signalbreak://game/index.html' : process.env.SB_URL || 'http://localhost:8123/index.html';
 fs.mkdirSync(outDir, { recursive: true });
-const b = await chromium.launch();
-const ctx = await b.newContext({ viewport: { width: W, height: H }, hasTouch: true });
+if (executable && MODE !== 'campaign') throw new Error('SB_ELECTRON is available in campaign mode.');
+const profileDir = executable && fs.mkdtempSync(path.join(os.tmpdir(), 'sb-campaign-'));
+const b = executable ? await _electron.launch({ executablePath: path.resolve(executable), args: [`--user-data-dir=${profileDir}`] }) : await chromium.launch();
+const initialPage = executable ? await b.firstWindow() : null;
+const ctx = executable ? initialPage.context() : await b.newContext({ viewport: { width: W, height: H }, hasTouch: true });
 const campaignProfile = MODE === 'campaign' && process.env.SB_CAMPAIGN_PROFILE ?
   JSON.parse(fs.readFileSync(process.env.SB_CAMPAIGN_PROFILE, 'utf8')) : null;
 await ctx.addInitScript(([l, keys, mode, profile]) => {
@@ -157,7 +164,8 @@ await ctx.addInitScript(([l, keys, mode, profile]) => {
   const tut = Object.fromEntries(keys.filter((k) => k !== 'technique').map((k) => [k, true]));
   localStorage.setItem('signalbreak.meta.v1', JSON.stringify({ version: 1, totalRuns: 2, defeats: 2, tutorialDone: true, lessonsMigrated: true, tut, runs: [{ result: 'defeat', act: 1, floors: 6, score: 300, seed: 1 }] }));
 }, [LANG, LESSON_KEYS, MODE, campaignProfile]);
-const p = await ctx.newPage();
+const p = initialPage || await ctx.newPage();
+if (executable) await p.setViewportSize({ width: W, height: H });
 const errors = [];
 p.on('pageerror', (e) => errors.push(e.message));
 p.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
@@ -171,7 +179,14 @@ const screen = () => p.evaluate(() => {
 });
 // a target below the fold is scrolled into view first, as a player scrolls to it
 const center = (sel) => p.evaluate((q) => { const el = document.querySelector(q); if (!el) return null; el.scrollIntoView({ block: 'center', inline: 'center' }); const r = el.getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, sel);
-const tapSel = async (sel) => { const at = await center(sel); if (!at) return false; await p.touchscreen.tap(at[0], at[1]); await wait(70); return true; };
+const tapSel = async (sel) => {
+  const at = await center(sel);
+  if (!at) return false;
+  if (executable) await p.mouse.click(...at);
+  else await p.touchscreen.tap(...at);
+  await wait(70);
+  return true;
+};
 const clickText = async (text) => { const el = p.getByRole('button', { name: L(text), exact: true }).first(); if (await el.count()) { await el.click({ timeout: 2000 }).catch(() => {}); return true; } return false; };
 const S = () => p.evaluate(() => {
   const bs = window.__sb && window.__sb.battle;
@@ -238,7 +253,7 @@ async function botBattle(ms = 240000, build = null) {
     const s = await S();
     if (!s || s.phase === 'END') break;
     if (s.lesson) { await dismissLesson(); continue; }
-    await uiPerform(p, await uiDecision(p, 'quick', build), { touch: true });
+    await uiPerform(p, await uiDecision(p, 'quick', build), { touch: !executable });
     await wait(110);
   }
   await wait(2200);
@@ -251,23 +266,29 @@ if (MODE === 'campaign') {
   const offline = process.env.SB_CAMPAIGN_OFFLINE === '1';
   await installUiPolicy(p);
   const network = [];
-  p.on('response', (response) => { if (offline && !response.fromServiceWorker() && network.armed) network.push(response.url()); });
+  p.on('request', (request) => {
+    if (executable && /^(https?|wss?):/.test(request.url())) network.push(request.url());
+  });
+  p.on('response', (response) => {
+    if (!executable && offline && !response.fromServiceWorker() && network.armed) network.push(response.url());
+  });
   if (focus) log(`Prefer normal reward offers tagged ${focus} and use the corresponding visible-hand tactics.`);
   if (campaignProfile) log(`Returning-profile fixture: ${process.env.SB_CAMPAIGN_PROFILE}. All subsequent choices use the interface.`);
   await p.goto(URL);
   await p.waitForFunction(() => window.__sb);
   if (offline) {
-    await p.waitForFunction(() => window.__sb.offline === 'ready' && navigator.serviceWorker.controller);
+    if (!executable) await p.waitForFunction(() => window.__sb.offline === 'ready' && navigator.serviceWorker.controller);
     await ctx.setOffline(true);
     network.armed = true;
     await p.reload();
     await p.waitForFunction(() => window.__sb);
-    check('offline-start', 'The packaged title starts from its offline cache', await p.evaluate(() => !navigator.onLine));
+    check('offline-start', executable ? 'The desktop package starts from bundled files offline' : 'The packaged title starts from its offline cache',
+      await p.evaluate((desktop) => !navigator.onLine && (!desktop || location.protocol === 'signalbreak:'), !!executable));
   }
   const previous = await p.evaluate(() => window.__sb.meta.totalRuns);
   await clickText('New Run'); await wait(300);
   const starter = process.env.SB_CAMPAIGN_STARTER || 'beta_badge';
-  await p.locator(`.starter-panel [data-relic="${starter}"]`).tap();
+  await tapSel(`.starter-panel [data-relic="${starter}"]`);
   await clickText('Begin'); await wait(500);
   const initial = await p.evaluate(() => ({ relics: window.__sb.run.d.relics, hp: window.__sb.run.d.hp, scrap: window.__sb.run.d.scrap, seed: window.__sb.run.d.seed }));
   check('start', 'Campaign began with the selected single relic and standard resources', initial.relics.join() === starter && initial.hp === 130 && initial.scrap === 80, JSON.stringify(initial));
@@ -380,7 +401,8 @@ if (MODE === 'campaign') {
   check(53, 'A three-Act run is finished through the interface (victory recorded)', seen.acts.has(3) && last && last.result === 'victory' && last.act === 3 && last.bosses.length === 3, `acts ${[...seen.acts].join(',')}, bosses ${seen.bosses.join(', ')}, battles ${battles}, recorded ${last ? `${last.result}, act ${last.act}, bosses ${last.bosses.join('/')}` : 'nothing'}`);
   if (!last || last.result !== 'victory') {
     await shot('G-incomplete');
-    await b.close();
+    if (executable) await b.evaluate(({ app }) => app.exit(0)).catch(() => {});
+    else await b.close();
     finish(`G-campaign-${LANG}-${W}`, report());
   }
   for (let i = 0; i < 80 && !['credits', 'results'].includes(await screen()); i++) { if ((await screen()) === 'dialog') await tapSel('.dlg-skip'); else await clickText('Continue'); await wait(200); }
@@ -411,7 +433,7 @@ if (MODE === 'campaign') {
   if (!(await clickText('New Run'))) { await clickText('Title'); await wait(300); await clickText('New Run'); }
   await wait(300); await clickText('Abandon & start new'); await wait(200);
   const nextStarter = priorOptions.find((id) => id !== 'beta_badge' && id !== starter) || 'beta_badge';
-  await p.locator(`.starter-panel [data-relic="${nextStarter}"]`).tap();
+  await tapSel(`.starter-panel [data-relic="${nextStarter}"]`);
   await clickText('Begin'); await wait(500);
   await skipDialogs();
   const after = await p.evaluate(() => ({ runs: window.__sb.meta.totalRuns, run: !!window.__sb.run, act: window.__sb.run?.d.act,
@@ -423,8 +445,16 @@ if (MODE === 'campaign') {
   const again = await p.evaluate(() => (window.__sb.meta.runs || [])[0]);
   check(62, 'The previous run was recorded correctly (still the latest record after the new run began)', after.runs >= before.runs && again && last && again.seed === last.seed && again.score === last.score, `runs recorded ${fin.meta.totalRuns}; latest ${again && again.result} score ${again && again.score}`);
   if (offline) check('offline-end', 'The entire campaign and subsequent start remained offline', network.length === 0 && await p.evaluate(() => !navigator.onLine), network.join(', '));
+  if (executable) check('desktop-normal-route', 'The desktop campaign finished without a recovery nudge', recoveries.length === 0);
   check('—', 'No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
-  await b.close();
+  if (executable) {
+    const closed = b.waitForEvent('close', { timeout: 12000 });
+    await b.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+    await p.getByRole('button', { name: L('Save & quit'), exact: true }).click();
+    await closed;
+    check('desktop-quit', 'The desktop process closes after saving the subsequent run', true);
+    fs.rmSync(profileDir, { recursive: true, force: true });
+  } else await b.close();
   finish(`G-campaign-${LANG}-${W}`, report());
 }
 

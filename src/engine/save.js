@@ -4,6 +4,8 @@ import { refineDiscoveries } from '../data/cards.js';
 import { applyCheckpoint, assignRunId, awardAchievements, count, counters, ids, normalizeProgress, object, settleRun } from './progression.js';
 
 const KEYS = { run: 'signalbreak.run.v3', meta: 'signalbreak.meta.v1', settings: 'signalbreak.settings.v1' };
+const TRANSFER = 'signalbreak.transfer.v1';
+const TYPES = Object.keys(KEYS);
 const memory = new Map();
 const memoryStorage = {
   getItem: (key) => memory.get(key),
@@ -14,10 +16,12 @@ const memoryStorage = {
 export function createSave(storage) {
   const seen = {};
   function getStorage() {
-    if (storage) return storage;
     // Node tools can use memory. A browser that rejects storage must report the failure.
-    if (typeof window === 'undefined' && typeof localStorage === 'undefined') return memoryStorage;
-    return globalThis.localStorage;
+    const store = storage || (typeof window === 'undefined' && typeof localStorage === 'undefined'
+      ? memoryStorage : globalThis.localStorage);
+    const staged = store.getItem(TRANSFER);
+    if (staged != null) finishTransfer(store, JSON.parse(staged));
+    return store;
   }
   function inspect(type) {
     try {
@@ -48,6 +52,28 @@ export function createSave(storage) {
       seen.run = null;
       return true;
     } catch { return false; }
+  }
+  function transferSnapshot() {
+    try {
+      const store = getStorage();
+      return TYPES.map((type) => store.getItem(KEYS[type]) ?? null);
+    } catch { return null; }
+  }
+  function importProfile(profile, previous) {
+    const current = transferSnapshot();
+    if (!current || !previous) return 'error';
+    if (current.some((raw, i) => raw !== previous[i])) return 'changed';
+    const values = TYPES.map((type) => profile[type] == null ? null : JSON.stringify(profile[type]));
+    let store;
+    try {
+      store = getStorage();
+      // The one-key write is the commit point. If interrupted, next access resumes it before reading.
+      store.setItem(TRANSFER, JSON.stringify(values));
+    } catch { return 'error'; }
+    try { finishTransfer(store, values); }
+    catch { return 'pending'; }
+    for (const [i, type] of TYPES.entries()) seen[type] = values[i];
+    return 'saved';
   }
   function erase() {
     try {
@@ -111,7 +137,14 @@ export function createSave(storage) {
     clearRun,
     erase,
     hasRun: () => !!read('run'),
-    healthy: () => Object.keys(KEYS).every((key) => inspect(key).ok),
+    healthy: () => TYPES.every((key) => inspect(key).ok),
+    transferSnapshot,
+    exportProfile: () => {
+      const entries = TYPES.map((type) => [type, inspect(type)]);
+      return entries.every(([, record]) => record.ok)
+        ? Object.fromEntries(entries.map(([type, record]) => [type, record.value])) : null;
+    },
+    importProfile,
     loadMeta: () => normalizeMeta(load('meta')),
     saveMeta: (m) => {
       const stored = inspect('meta');
@@ -134,6 +167,19 @@ export function createSave(storage) {
     checkpoint,
     finish,
   };
+}
+
+function finishTransfer(store, values) {
+  if (!Array.isArray(values) || values.length !== TYPES.length ||
+    values.some((raw) => raw !== null && typeof raw !== 'string')) throw new Error('Unreadable transfer record');
+  for (const [i, type] of TYPES.entries()) {
+    const raw = values[i];
+    const key = KEYS[type];
+    if ((store.getItem(key) ?? null) === raw) continue;
+    if (raw == null) store.removeItem(key);
+    else store.setItem(key, raw);
+  }
+  store.removeItem(TRANSFER);
 }
 
 export const Save = createSave();
