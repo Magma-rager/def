@@ -1,8 +1,8 @@
 // Offline cache for SIGNAL//BREAK. Installed on the first online launch; afterwards the game
 // starts from the cache, with or without a connection. A new build installs in the background
 // and is used from the next launch.
-const BUILD = '21880297eba1';
-const PAGE_HASH = '9206f667716d02edcf4ce5f75ff0957d17f86bd96afcab7f41d1856179dfb405';
+const BUILD = '3722e2f7d60e';
+const PAGE_HASH = '41471019c9046f8ba579b1155c24ab5a630018403580f652318527a954c76452';
 const PREFIX = 'signalbreak:' + self.registration.scope + ':';
 const CACHE = PREFIX + BUILD;
 const CORE = ["./index.html","./manifest.webmanifest","./icon.svg","./icon-180.png","./icon-192.png","./icon-512.png"];
