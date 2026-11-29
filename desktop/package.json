@@ -4,7 +4,6 @@
   "private": true,
   "description": "Standalone desktop runtime for SIGNAL//BREAK",
   "scripts": {
-    "start": "electron .",
     "package": "node build.mjs"
   },
   "main": "main.cjs",
