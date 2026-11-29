@@ -35,7 +35,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm --prefix desktop ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm test
+          npm test | Tee-Object engine-tests.log
+          if ($LASTEXITCODE -ne 0) {
+            $summary = Select-String -Path engine-tests.log -Pattern '✖|Error:' | Select-Object -First 8
+            foreach ($line in $summary) { Write-Output "::error::$($line.Line)" }
+            exit $LASTEXITCODE
+          }
       - name: Build the desktop ZIP twice and compare checksums
         run: |
           npm --prefix desktop run package -- win32 x64

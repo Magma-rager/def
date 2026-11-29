@@ -301,8 +301,9 @@ test('the enemy panel numbers are what the hits take: single hits after Defense,
 test('every source file parses (modules the unit tests do not import, such as main.js, included)', async () => {
   const { spawnSync } = await import('node:child_process');
   const fs = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : e.name.endsWith('.js') ? [`${d}/${e.name}`] : []));
-  for (const f of walk(new URL('../src', import.meta.url).pathname)) {
+  for (const f of walk(fileURLToPath(new URL('../src', import.meta.url)))) {
     const r = spawnSync(process.execPath, ['--check', f], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${f}: ${r.stderr}`);
   }
