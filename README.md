@@ -6,6 +6,8 @@ Granraku, a cynical trash-game hunter, enters a malfunctioning experimental card
 
 ## Play
 
+- **Windows x64:** Extract the portable ZIP and open `SignalBreak.exe`. The desktop game runs from local files and has its own save profile. See [download, save transfer and build instructions](docs/DESKTOP.md).
+
 - **Built game:** `dist/index.html` is self-contained (one HTML file with inline JS/CSS). Serve the `dist/` folder over HTTP to enable the offline service worker (`npm run serve` serves the repo root; `node tools/serve.mjs dist 8124` serves the build).
 - **Development:** `npm run serve`, then open `http://localhost:8123/index.html`. This runs the ES-module sources directly; there is no build step for development.
 - **Build:** `npm ci && npm run build` writes `dist/index.html` (full PWA document), `dist/artifact.html` (page fragment for embedded hosting), `dist/sw.js`, the manifest and the icons. The [development mirror](https://signalbreak-game.website.yandexcloud.net/) serves the stamped beta candidate.
