@@ -10,6 +10,7 @@
 import { VERSION } from '../version.js';
 
 const ui = {
+  'Font licenses': 'Лицензии шрифтов',
   'Quit to Desktop': 'Выйти на рабочий стол',
   'Quit to Desktop?': 'Выйти на рабочий стол?',
   'Your run will resume from the start of this encounter.': 'При возвращении бой начнётся заново.',

@@ -729,7 +729,13 @@ export function creditsScreen(app, root, onDone) {
   const done = btn(t('Continue'), () => { finish(); }, 'primary');
   let finished = false;
   const finish = () => { if (finished) return; finished = true; onDone(); };
-  const el = h('div', { class: 'credits screen' }, canvas, view, h('div', { class: 'credits-foot' }, done));
+  const notices = document.getElementById('sb-font-notices')?.content.textContent;
+  const legal = notices && btn(t('Font licenses'), () => {
+    const close = app.modal(h('div', { class: 'panel wide' }, h('h2', {}, t('Font licenses')),
+      h('pre', { class: 'font-notices', translate: 'no', style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, notices),
+      h('div', { class: 'row-btns end' }, btn(t('Close'), () => close(), 'primary'))), { dismiss: true });
+  }, '');
+  const el = h('div', { class: 'credits screen' }, canvas, view, h('div', { class: 'credits-foot' }, legal, done));
   clear(root).append(el);
   // the roll scrolls up at a reading pace; with reduced motion it stays put and scrolls by hand
   const reduced = document.documentElement.classList.contains('reduced-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;

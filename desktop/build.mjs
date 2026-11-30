@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { packager } from '@electron/packager';
 import yazl from 'yazl';
 import { VERSION } from '../src/version.js';
+import { FONT_NOTICE_FILE, verifyWebFontNotices } from '../tools/font-notices.mjs';
 
 const base = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(base);
@@ -26,6 +27,7 @@ try {
   execFileSync(process.execPath, ['tools/build.mjs'], {
     cwd: root, stdio: 'inherit', env: { ...process.env, SB_BUILD_DIR: dist },
   });
+  verifyWebFontNotices(dist);
   await fs.mkdir(stage);
   await fs.copyFile(path.join(dist, 'app.html'), path.join(stage, 'game.html'));
   await fs.copyFile(path.join(root, 'public', 'icon-512.png'), path.join(stage, 'icon.png'));
@@ -41,6 +43,7 @@ try {
       CompanyName: 'Magma-rager', FileDescription: 'SIGNAL//BREAK', ProductName: 'SIGNAL//BREAK',
     } } : {}),
   });
+  await fs.copyFile(path.join(dist, FONT_NOTICE_FILE), path.join(installed, FONT_NOTICE_FILE));
   if (platform === 'win32') {
     await fs.copyFile(path.join(base, 'portable-readme.txt'), path.join(installed, 'README.txt'));
     const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();

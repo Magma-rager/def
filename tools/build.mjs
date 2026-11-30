@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { collectFontNotices, embeddedFontNotices, FONT_NOTICE_FILE, verifyWebFontNotices } from './font-notices.mjs';
 
 const outDir = process.env.SB_BUILD_DIR || 'dist';
 const output = (file) => path.join(outDir, file);
@@ -31,6 +32,8 @@ const fontCss = [...faces].map(([file, f]) => '@font-face' + f.block
   .replace(/font-weight: \d+/, `font-weight: ${f.min === f.max ? f.min : `${f.min} ${f.max}`}`)
   .replace(file, `data:font/woff2;base64,${fs.readFileSync('public/fonts/' + file).toString('base64')}`)).join('');
 const FONTS = `<style>${fontCss}</style>`;
+const notices = collectFontNotices();
+const FONT_NOTICES = embeddedFontNotices(notices);
 
 const res = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', target: ['es2020', 'safari15'], write: false, legalComments: 'none', charset: 'utf8', define: { __BUILD__: JSON.stringify(BUILD) } });
 const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
@@ -57,6 +60,7 @@ ${FONTS}
 </head>
 <body>
 <div id="app"></div>
+${FONT_NOTICES}
 <script>${js}</script>
 </body>
 </html>
@@ -68,6 +72,7 @@ const fragment = `<meta charset="utf-8">
 ${FONTS}
 <style>${css}</style>
 <div id="app"></div>
+${FONT_NOTICES}
 <script>${js}</script>
 `;
 fs.writeFileSync(output('artifact.html'), fragment);
@@ -84,6 +89,7 @@ ${FONTS}
 </head>
 <body>
 <div id="app"></div>
+${FONT_NOTICES}
 <script>${js}</script>
 </body>
 </html>
@@ -94,6 +100,8 @@ fs.writeFileSync(output('app.html'), app);
 // storage mirror (.github/workflows/mirror.yml) uploads the same files.
 const WEB = ['manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 for (const f of WEB) fs.copyFileSync(`public/${f}`, output(f));
+fs.writeFileSync(output(FONT_NOTICE_FILE), notices);
+WEB.push(FONT_NOTICE_FILE);
 // The cache name is a hash of the cached files, so a new build replaces the cache and an
 // unchanged one keeps it.
 const hash = createHash('sha256').update(full);
@@ -105,6 +113,7 @@ fs.writeFileSync(output('sw.js'), `// Offline cache for SIGNAL//BREAK. Installed
 // and is used from the next launch.
 const BUILD = '${version}';
 const PAGE_HASH = '${pageHash}';
+const LICENSE_HASH = '${createHash('sha256').update(notices).digest('hex')}';
 const PREFIX = 'signalbreak:' + self.registration.scope + ':';
 const CACHE = PREFIX + BUILD;
 const CORE = ${JSON.stringify(['./index.html', ...WEB.map((f) => './' + f)])};
@@ -115,6 +124,8 @@ self.addEventListener('install', (e) => {
     const digest = await crypto.subtle.digest('SHA-256', await responses[0].clone().arrayBuffer());
     const actual = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
     if (actual !== PAGE_HASH) throw Error('Offline page does not match the worker build');
+    const licenseDigest = await crypto.subtle.digest('SHA-256', await responses.at(-1).clone().arrayBuffer());
+    if ([...new Uint8Array(licenseDigest)].map((b) => b.toString(16).padStart(2, '0')).join('') !== LICENSE_HASH) throw Error('Offline font notices do not match the worker build');
     const cache = await caches.open(CACHE);
     try {
       await Promise.all(CORE.map((u, i) => cache.put(u, responses[i])));
@@ -150,5 +161,6 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(caches.open(CACHE).then((c) => c.match(req, { ignoreSearch: true })).then((hit) => hit || fetch(req)));
 });
 `);
+verifyWebFontNotices(outDir, notices);
 const kb = (n) => (n / 1024).toFixed(0) + ' KB';
 console.log('dist/index.html', kb(full.length), '| dist/artifact.html', kb(fragment.length));

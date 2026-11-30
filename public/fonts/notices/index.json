@@ -1,0 +1,59 @@
+[
+  {
+    "family": "Barlow Condensed",
+    "file": "barlowcondensed.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/barlowcondensed/OFL.txt",
+    "sha256": "10b0e6bb43166a50fbe7cde2895bd7f703738a5da843acb5c97c95dc9ea26817",
+    "fonts": [
+      "barlowcondensed-v13-HTx3L3I-JCGChYJ8VI-L6OO_au7B6xHT2lv0tKk.woff2",
+      "barlowcondensed-v13-HTxwL3I-JCGChYJ8VI-L6OO_au7B46r2z3bWuYMBYro.woff2",
+      "barlowcondensed-v13-HTxwL3I-JCGChYJ8VI-L6OO_au7B47b1z3bWuYMBYro.woff2",
+      "barlowcondensed-v13-HTxwL3I-JCGChYJ8VI-L6OO_au7B4873z3bWuYMBYro.woff2"
+    ]
+  },
+  {
+    "family": "Big Shoulders Display",
+    "file": "bigshouldersdisplay.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/bigshouldersdisplay/OFL.txt",
+    "sha256": "bf3b5640d5d1d94a8d057bfa0232c6a405cad28ecaa28a0c17fdf879f5b91842",
+    "fonts": [
+      "bigshouldersdisplay-v24-fC1_PZJEZG-e9gHhdI4-NBbfd2ys3SjJCx1czNDuDJAM2w.woff2"
+    ]
+  },
+  {
+    "family": "Spectral",
+    "file": "spectral.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/spectral/OFL.txt",
+    "sha256": "a2eae777808a06c2903ea58c3453b1342a03dfd08f70ff03415fed3c45b8c3a7",
+    "fonts": [
+      "spectral-cyrillic-400.woff2",
+      "spectral-cyrillic-400italic.woff2",
+      "spectral-cyrillic-600.woff2",
+      "spectral-v15-rnCr-xNNww_2s0amA9M5knjsS_ul.woff2",
+      "spectral-v15-rnCs-xNNww_2s0amA9vmtm3BafaPWnII.woff2",
+      "spectral-v15-rnCt-xNNww_2s0amA9M8onrmTNmnUHo.woff2"
+    ]
+  },
+  {
+    "family": "Fira Sans Extra Condensed",
+    "file": "firasansextracondensed.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/firasansextracondensed/OFL.txt",
+    "sha256": "8f24842e9174beda18a556c2ae7d54f5dc444340c19a3a9ef77e23bca366adbd",
+    "fonts": [
+      "firasansextracondensed-cyrillic-400.woff2",
+      "firasansextracondensed-cyrillic-600.woff2",
+      "firasansextracondensed-cyrillic-700.woff2",
+      "firasansextracondensed-cyrillic-800.woff2"
+    ],
+    "embeddedCopyright": "Digitized data copyright 2012-2016, The Mozilla Foundation and Telefonica S.A. (notice embedded in the distributed Cyrillic subsets)."
+  },
+  {
+    "family": "Oswald",
+    "file": "oswald.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/5026800714d07231937d92eb4cceabf06e05d74e/ofl/oswald/OFL.txt",
+    "sha256": "0b2472b17e950b9967818f169f2618b091c0c259d250d2dd8208961c7f5700e1",
+    "fonts": [
+      "oswald-cyrillic-700.woff2"
+    ]
+  }
+]

@@ -69,6 +69,7 @@ jobs:
           put icon-192.png image/png "max-age=3600"
           put icon-512.png image/png "max-age=3600"
           put manifest.webmanifest application/manifest+json "no-cache"
+          put FONT-LICENSES.txt "text/plain; charset=utf-8" "no-cache"
           put index.html "text/html; charset=utf-8" "no-cache"
           put sw.js "application/javascript; charset=utf-8" "no-cache"
           echo "Uploaded to $BUCKET"

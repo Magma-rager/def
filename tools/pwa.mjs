@@ -202,8 +202,8 @@ await p.close();
 // 4. Publish the matching files. A fresh worker byte also makes browsers retry the failed install.
 await ctx.setOffline(false);
 if (exactUpgrade) {
-  for (const asset of ['index.html','manifest.webmanifest','icon.svg','icon-180.png','icon-192.png','icon-512.png']) {
-    fs.copyFileSync(`dist/${asset}`,path.join(dist,asset));
+  for (const asset of ['index.html','manifest.webmanifest','icon.svg','icon-180.png','icon-192.png','icon-512.png','FONT-LICENSES.txt']) {
+    if (fs.existsSync(`dist/${asset}`)) fs.copyFileSync(`dist/${asset}`,path.join(dist,asset));
   }
 } else fs.writeFileSync(page,nextPage);
 fs.writeFileSync(sw,nextWorker+'\n// complete publication\n');
