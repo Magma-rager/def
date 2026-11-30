@@ -4,6 +4,10 @@ const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
 const TRACKS = {
   title: { bpm: 84, root: 50, scale: [0, 2, 3, 5, 7, 8, 10], prog: [0, 5, 3, 4], bass: [0, null, null, null, 0, null, 7, null], arp: [0, 2, 4, 7, 4, 2, 0, -3], drums: null, arpWave: 'triangle', pad: true, swing: 0 },
   map: { bpm: 98, root: 52, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 3, 5, 4], bass: [0, null, 0, null, 4, null, 4, null], arp: [0, 4, 7, 4, 9, 7, 4, 2], drums: 'light', arpWave: 'triangle', pad: true },
+  event: { bpm: 76, root: 54, scale: [0,2,3,5,7,9,10], prog:[0,5,3,1,0,6,5,4], bass: [0,null,0,null,7,null,null,null], arp: [0,null,7,10,null,7,null,3], arpWave: 'triangle', pad: true },
+  reward: { bpm: 106, root: 52, scale: [0,2,4,5,7,9,11], prog:[0,4,5,3,0,1,3,4], bass:[0,null,7,null,0,null,null,null], arp:[0,4,7,12,16,null,12,7], drums:'light', arpWave:'triangle', pad:true },
+  victory: { bpm: 94, root: 55, scale: [0,2,4,5,7,9,11], prog:[0,4,5,3,0,3,4,0], bass:[0,null,7,null,0,null,null,null], arp:[0,4,7,12,16,null,12,null], drums:'light', arpWave:'triangle', pad:true },
+  defeat: { bpm: 64, root: 45, scale: [0,2,3,5,7,8,10], prog:[0,5,3,0], bass:[0,null,null,null,null,null,7,null], arp:[12,null,null,7,null,null,3,null], arpWave:'triangle', pad:true },
   battle1: { bpm: 132, root: 50, scale: [0, 2, 3, 5, 7, 8, 10], prog: [0, 5, 6, 4], bass: [0, 0, 7, 0, 0, 7, 0, 5], arp: [0, 3, 7, 10, 7, 3, 12, 7], drums: 'drive', arpWave: 'square', pad: false },
   battle2: { bpm: 138, root: 52, scale: [0, 1, 3, 5, 7, 8, 10], prog: [0, 1, 5, 4], bass: [0, null, 0, 1, 0, null, 7, 6], arp: [0, 1, 7, 8, 12, 8, 7, 1], drums: 'drive', arpWave: 'square', pad: true },
   battle3: { bpm: 146, root: 45, scale: [0, 1, 3, 4, 6, 8, 9], prog: [0, 4, 1, 6], bass: [0, 0, 12, 0, 1, 0, 12, 6], arp: [0, 6, 12, 6, 1, 7, 13, 7], drums: 'heavy', arpWave: 'sawtooth', pad: true },
@@ -38,6 +42,7 @@ export class AudioEngine {
   }
 
   unlock() {
+    if (this.inactive) return;
     if (this.ctx) {
       // iOS leaves the context 'interrupted' after the app was in the background or a call came in
       if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') this.ctx.resume().catch(() => {});
@@ -93,6 +98,20 @@ export class AudioEngine {
   setDuck(v) {
     this.duck = v;
     this.applySettings(this.settings);
+  }
+
+  setInactive(inactive) {
+    if (this.inactive === inactive) return;
+    this.inactive = inactive;
+    if (!this.ctx) return;
+    if (inactive) {
+      clearInterval(this.timer);
+      this.timer = null;
+      this.ctx.suspend().catch(() => {});
+    } else {
+      this.ctx.resume().catch(() => {});
+      if (this.track && !this.timer) this.timer = setInterval(() => this.schedule(), 30);
+    }
   }
 
   // ── primitives ──
@@ -197,7 +216,7 @@ export class AudioEngine {
       case 'shoot': this.noise(0.06, { vol: 0.25, freq: 5000, type: 'highpass' }); this.tone(1300, 0.08, { type: 'square', vol: 0.06, slide: 320 }); break;
       case 'charge': this.tone(300, 0.2, { type: 'sine', vol: 0.08, slide: 900 }); break;
       case 'cast': for (let i = 0; i < 3; i++) this.tone(NOTE(76 + i * 5), 0.28, { type: 'sine', vol: 0.08, at: i * 0.02, detune: (i - 1) * 12 }); this.noise(0.2, { vol: 0.08, freq: 6000, type: 'highpass' }); break;
-      case 'guardUp': this.tone(520, 0.35, { type: 'sine', vol: 0.15 }); this.tone(1310, 0.3, { type: 'sine', vol: 0.08 }); break;
+      case 'guardUp': this.tone(260, .28, { type: 'triangle', vol: .12, slide: 210 }); this.tone(1040, .18, { vol: .055, at: .045 }); this.noise(.075,{vol:.035,freq:1200,endFreq:450,q:3}); break;
       case 'block': this.tone(700, 0.18, { type: 'square', vol: 0.06, filter: { freq: 1800 } }); this.tone(1650, 0.22, { type: 'sine', vol: 0.1 }); break;
       case 'buff': [0, 4, 7].forEach((n, i) => this.tone(NOTE(72 + n), 0.12, { type: 'triangle', vol: 0.1, at: i * 0.05 })); break;
       case 'echo': this.tone(NOTE(84), 0.15, { type: 'sine', vol: 0.12, send: true }); break;
@@ -232,7 +251,7 @@ export class AudioEngine {
       case 'reject': this.tone(110, 0.14, { type: 'square', vol: 0.08, filter: { freq: 900 } }); break;
       case 'stumble': this.tone(98, 0.2, { type: 'sawtooth', vol: 0.08, filter: { freq: 700 } }); break;
       case 'drain': this.noise(0.3, { vol: 0.15, freq: 3000, endFreq: 300 }); break;
-      case 'heal': [0, 7, 12].forEach((n, i) => this.tone(NOTE(81 + n), 0.25, { type: 'sine', vol: 0.07, at: i * 0.06 })); break;
+      case 'heal': [0, 4, 9].forEach((n, i) => this.tone(NOTE(69 + n), .29, { type: 'triangle', vol: .067, at: i * .062, attack: .021 })); this.tone(220,.39,{vol:.055,attack:.045}); break;
       case 'summon': this.noise(0.4, { vol: 0.15, freq: 200, endFreq: 3000 }); break;
       case 'enemyGuard': this.tone(600, 0.2, { type: 'square', vol: 0.04, filter: { freq: 1500 } }); break;
       case 'lock': this.tone(300, 0.08, { type: 'square', vol: 0.07, filter: { freq: 1400 } }); this.noise(0.1, { vol: 0.12, freq: 3000, type: 'highpass', at: 0.03 }); break;
@@ -321,11 +340,22 @@ export class AudioEngine {
     if (!this.ctx) return;
     this.ambience(track);
     if (this.track === track) return;
+    const now = this.ctx.currentTime;
+    const fading = this.songBus;
+    if (fading) {
+      fading.gain.cancelScheduledValues(now);
+      fading.gain.setTargetAtTime(0, now, .14);
+      setTimeout(() => fading.disconnect(), 1300);
+    }
+    this.songBus = this.ctx.createGain();
+    this.songBus.gain.setValueAtTime(0, now);
+    this.songBus.gain.linearRampToValueAtTime(1, now + .32);
+    this.songBus.connect(this.musicBus);
     this.track = track;
     this.intensity = 0;
     this.step = 0;
     this.nextTime = this.ctx.currentTime + 0.1;
-    if (!this.timer) this.timer = setInterval(() => this.schedule(), 30);
+    if (!this.timer && !this.inactive) this.timer = setInterval(() => this.schedule(), 30);
   }
 
   schedule() {
@@ -343,16 +373,20 @@ export class AudioEngine {
 
   playStep(T, step, t, sd) {
     const c = this.ctx;
-    const bar = Math.floor(step / 8) % T.prog.length;
+    const measure = Math.floor(step / 8);
+    const bar = measure % T.prog.length;
     const deg = T.prog[bar];
     const chordRoot = T.root + T.scale[deg % T.scale.length] + (deg >= T.scale.length ? 12 : 0);
     const i = step % 8;
     const at = t - c.currentTime;
-    const bus = this.musicBus;
+    const bus = this.songBus || this.musicBus;
     const b = T.bass[i];
     if (b !== null && b !== undefined) this.tone(NOTE(chordRoot - 12 + b), sd * 0.9, { type: 'sawtooth', vol: 0.11, at, bus, filter: { freq: 500 }, q: 3 });
     const ar = T.arp[i];
-    if (ar !== null && ar !== undefined && (T.drums || i % 2 === 0)) this.tone(NOTE(chordRoot + 12 + ar), sd * 0.7, { type: T.arpWave, vol: T.arpWave === 'triangle' ? 0.06 : 0.025, at, bus, filter: { freq: 2600 } });
+    const response = Math.floor(measure / T.prog.length) % 2 === 1;
+    if (ar !== null && ar !== undefined && (T.drums || i % 2 === 0) && (!response || i !== 5)) {
+      this.tone(NOTE(chordRoot + 12 + ar + (response && i === 7 ? -5 : 0)), sd * 0.7, { type: T.arpWave, vol: T.arpWave === 'triangle' ? 0.06 : 0.025, at, bus, filter: { freq: response ? 1900 : 2600 } });
+    }
     if (this.intensity && this.track?.startsWith('boss') && (i === 3 || i === 7)) {
       this.tone(NOTE(chordRoot+19),sd*.83,{at,bus,type:'sine',vol:.036+Math.min(2,this.intensity)*.008,attack:.019});
     }

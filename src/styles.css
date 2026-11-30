@@ -1044,3 +1044,42 @@ html.reduced-motion .progress-toast, html.reduced-motion .progress-toast.out { t
 .pc-wide .map-body { width: 100%; max-width: 1880px; align-self: center; }
 .pc-wide .reward-body, .pc-wide .shop-wrap, .pc-wide .surgery-wrap { width: 100%; max-width: 1490px; align-self: center; padding-inline: clamp(24px, 4vw, 66px); }
 .pc-wide .deck-grid { grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); }
+
+/* Commercial presentation shares the brass signal colors across acts and progression screens. */
+.pc .title-inner { background: linear-gradient(135deg, #201726f2, #100e18f5); box-shadow: 0 18px 56px #090611ae; border-color: #c6a272; }
+.pc .title .logo { letter-spacing: -.045em; font-size: clamp(35px, 5.55vw, 104px); }
+.pc .btn:not(.primary):hover { border-color: #dbbd82; }
+.pc .map.screen { --act-light: #c38258; --act-field: #362027; }
+.pc .map[data-act="2"] { --act-light: #9facdc; --act-field: #222b43; }
+.pc .map[data-act="3"] { --act-light: #d88ba3; --act-field: #422334; }
+.pc .map-area { background: linear-gradient(125deg, var(--act-field), #17131f 72%); border-color: color-mix(in srgb, var(--act-light) 62%, transparent); }
+.pc .edge { stroke: #bf9c884d; stroke-dasharray: 3 3; stroke-width: 1.3; }
+.pc .edge.open { stroke: var(--act-light); stroke-width: 4; stroke-dasharray: none; }
+.pc .edge.walked { stroke: #d8aa65; stroke-width: 3; stroke-dasharray: none; }
+.pc .edge.old-fork { opacity: .43; }
+.pc .map-node.avail { outline: 2px solid var(--act-light); outline-offset: 3px; }
+.pc .map-node.current { outline-color: #f5deb2; outline-width: 4px; }
+.pc .map-node.t-elite, .pc .map-node.t-boss { border-radius: 9px; }
+.map-route-key { display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.map-route-key span { display: inline-flex; align-items: center; gap: 6px; }
+.map-route-key span::before { content: ''; display: inline-block; width: 16px; border-top: 3px solid var(--act-light); }
+.map-route-key .route-walked::before { border-color: #d8aa65; }
+.pc .event-wrap { width: min(100%,1780px); align-self: center; }
+.pc .event-art-wrap { position: relative; align-self: stretch; border: 1px solid #967a577a; border-radius: 9px; overflow: hidden; }
+.pc .event-body { gap: clamp(10px,1.7vh,22px); padding: clamp(14px,2.5vw,46px); }
+.pc .event-body h2 { border-bottom: 1px solid #a58a647c; padding-bottom: .32em; }
+.pc .event-body .choice { position: relative; padding: .68em .9em; min-height: 53px; }
+.reward-card-layout { min-width: 0; }
+.pc-wide .reward-card-layout { display: grid; grid-template-columns: minmax(340px, 1.8fr) minmax(230px, 1fr); gap: 20px; align-items: start; }
+.pc .reward-comparison { background: #2f2434; padding: 12px 15px; border: 1px solid #ad8c62; border-left: 4px solid #dcb47d; border-radius: 6px; color: #f4dfb9; }
+.pc .reward-comparison h3 { margin: 0 0 5px; font-size: 1.1em; }
+.pc .reward-comparison p { margin: 0 0 10px; }
+.pc .reward-comparison > div + div { border-top: 1px solid #9c825657; padding-top: 10px; }
+.pc .rr-label, .pc .museum h3, .pc .panel h2, .pc .results-body h1 { color: #f0cc8e; }
+.pc .reward-relics .relic-badge, .pc .mut-card { border-radius: 6px; box-shadow: inset 0 1px 0 #eec8912d; }
+.pc .mut-card { min-height: 148px; }
+.pc .results-body { width: min(930px, 93%); border-top: 4px solid #e1ae70; }
+.pc .run-progress { background: #231927; padding: .65em .8em; }
+.pc .museum .run-row, .pc .jr-card { border-radius: 6px; }
+.pc .starter-list { border-top: 1px solid #9d845b7a; padding-top: 9px; }
+.pc .credits-foot { display: flex; gap: 12px; justify-content: center; }

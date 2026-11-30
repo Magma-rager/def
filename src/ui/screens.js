@@ -1,8 +1,9 @@
 // Non-battle screens: title, map, reward, shop, event, rest, surgery, treasure, boss prep,
 // mutation, story dialogue and run results.
 import { h, clear, btn, esc } from './dom.js';
-import { cardEl } from './cardView.js';
+import { cardEl, cardTooltip } from './cardView.js';
 import { liveScene, drawEnemyStill } from './scene.js';
+import { eventPlate } from '../render/eventArt.js';
 import { drawPortrait } from '../render/rig.js';
 import { CARDS } from '../data/cards.js';
 import { RELICS } from '../data/relics.js';
@@ -253,7 +254,7 @@ export function mapScreen(app, root) {
         line.setAttribute('d', `M${ax},${ay} C${(ax + bx) / 2},${ay} ${(ax + bx) / 2},${by} ${bx},${by}`);
         const walked = pathSet.has(n.id) && pathSet.has(eid);
         const open = (run.d.position === n.id && avail.has(eid)) || (!run.d.position && false);
-        line.setAttribute('class', walked ? 'edge walked' : open ? 'edge open' : 'edge');
+      line.setAttribute('class', walked ? 'edge walked' : open ? 'edge open' : pathSet.has(n.id) ? 'edge old-fork' : 'edge');
         svg.append(line);
       }
     }
@@ -261,6 +262,7 @@ export function mapScreen(app, root) {
   const select = (n) => {
     selected = n;
     for (const el of Object.values(nodeEls)) el.classList.remove('sel');
+    for (const el of Object.values(nodeEls)) el.setAttribute('aria-pressed', String(el === nodeEls[n.id]));
     nodeEls[n.id].classList.add('sel');
     app.audio.sfx('click');
     const type = NODE_TYPES[n.type];
@@ -282,7 +284,8 @@ export function mapScreen(app, root) {
       can ? btn(t('Travel'), () => { app.audio.sfx('map'); run.enterNode(n.id); app.save(); app.route(); }, 'primary') : h('div', { class: 'dim small' }, n.visited ? t('Visited') : t('Not reachable from here')));
   };
   const legend = h('div', { class: 'map-legend' }, ...Object.entries(NODE_TYPES).map(([k, nt]) => h('span', { style: { color: nt.color }, html: `${iconSvg(nt.icon)}${esc(nodeName(k))}` })));
-  const el = h('div', { class: 'map screen' }, runHeader(app), h('div', { class: 'map-body' }, area, h('div', { class: 'map-side' }, info, legend)));
+  const routeKey = h('div', { class: 'map-route-key' }, h('span', { class: 'route-open' }, t('Available route')), h('span', { class: 'route-walked' }, t('Travelled route')));
+  const el = h('div', { class: 'map screen', 'data-act': run.act }, runHeader(app), h('div', { class: 'map-body' }, area, h('div', { class: 'map-side' }, info, app.desktop ? routeKey : null, legend)));
   clear(root).append(el);
   requestAnimationFrame(drawEdges);
   const ro = new ResizeObserver(drawEdges);
@@ -301,6 +304,7 @@ export function rewardScreen(app, root) {
   if (!p.scrapTaken) { run.takeReward('scrap'); app.save(); }
   let sel = null;
   const cards = h('div', { class: 'reward-cards' });
+  const compare = app.desktop ? h('aside', { class: 'reward-comparison', hidden: true }) : null;
   const takeBtn = btn(t('Take card'), () => {
     if (sel === null) return;
     run.takeReward('card', sel);
@@ -322,6 +326,18 @@ export function rewardScreen(app, root) {
     });
     takeBtn.disabled = p.cardTaken || sel === null;
     skipBtn.disabled = p.cardTaken;
+    if (compare) {
+      clear(compare);
+      const pick = !p.cardTaken && sel !== null ? p.cards[sel] : null;
+      compare.hidden = !pick;
+      if (pick) {
+        const def = CARDS[pick.id];
+        const owned = run.d.deck.find((card) => card.id === pick.id)
+          || run.d.deck.find((card) => { const other = CARDS[card.id]; return other.category === def.category && other.owner === def.owner && other.rank === def.rank; });
+        compare.append(h('div', {}, h('h3', {}, cardName(pick.id)), h('p', { html: cardTooltip(pick) })));
+        if (owned) compare.append(h('div', {}, h('h3', {}, t('In your deck: {card}', { card: cardName(owned.id) })), h('p', { html: cardTooltip(owned) })));
+      }
+    }
     clear(relicRow);
     if (p.relics.length) {
       relicRow.append(h('div', { class: 'rr-label' }, p.relicChoice ? t('Choose a relic') : t('Relic')));
@@ -351,11 +367,11 @@ export function rewardScreen(app, root) {
     h('div', { class: 'reward-body' },
       h('h2', {}, p.boss ? t('BOSS DEFEATED') : t('VICTORY')),
       h('div', { class: 'reward-scrap', html: `${iconSvg('coin')} ${esc(t('+{n} Scrap', { n: p.scrap }))}` }),
-      h('div', { class: 'reward-section' }, h('div', { class: 'rr-label' }, t('Add a card to your deck')), cards, h('div', { class: 'row-btns' }, skipBtn, takeBtn)),
+      h('div', { class: 'reward-section' }, h('div', { class: 'rr-label' }, t('Add a card to your deck')), h('div', { class: 'reward-card-layout' }, cards, compare), h('div', { class: 'row-btns' }, skipBtn, takeBtn)),
       relicRow,
       h('div', { class: 'row-btns end' }, cont)));
   clear(root).append(el);
-  app.audio.music('map');
+  app.audio.music('reward');
 }
 
 // ───────────────────────── SHOP ─────────────────────────
@@ -478,7 +494,7 @@ export function eventScreen(app, root) {
           el.addEventListener('click', () => { run.takeOfferCard(i); app.audio.sfx('confirm'); app.save(); render(); });
           row.append(el);
         });
-        body.append(h('div', { class: 'rr-label' }, t('Choose one (tap)')), row, btn(t('Skip'), () => { p.result.offer = null; app.save(); render(); }, 'small'));
+        body.append(h('div', { class: 'rr-label' }, app.desktop ? t('Choose one') : t('Choose one (tap)')), row, btn(t('Skip'), () => { p.result.offer = null; app.save(); render(); }, 'small'));
       } else body.append(h('div', { class: 'row-btns end' }, btn(t('Continue'), () => { run.leaveNode(); app.save(); app.route(); }, 'primary')));
     }
   };
@@ -494,11 +510,11 @@ export function eventScreen(app, root) {
   };
   const el = h('div', { class: 'event screen' }, runHeader(app, t('EVENT')), h('div', { class: 'event-wrap' }, h('div', { class: 'event-art-wrap' }, canvas), body));
   clear(root).append(el);
-  const sc = liveScene(canvas, { act: run.act, icon: ev.art, dim: 0.15 });
+  const stopPlate = eventPlate(canvas, ev.id, run.act);
   if (p.select) handleSelect();
   else render();
-  app.audio.music('map');
-  return () => sc.stop();
+  app.audio.music('event');
+  return stopPlate;
 }
 
 // ───────────────────────── REST ─────────────────────────
@@ -683,6 +699,7 @@ export function mutationScreen(app, root) {
 // ───────────────────────── RESULTS ─────────────────────────
 export function resultsScreen(app, root, summary) {
   const win = summary.result === 'victory';
+  app.audio.music(win ? 'victory' : 'defeat');
   const canvas = h('canvas', { class: 'scene-canvas' });
   const stat = (k, v) => h('div', { class: 'stat-row' }, h('span', {}, k), h('b', {}, String(v)));
   const bosses = summary.bosses.map((b) => enemyName(b)).join(', ') || t('None');
@@ -700,7 +717,6 @@ export function resultsScreen(app, root, summary) {
     h('div', { class: 'row-btns' }, btn(t('Museum'), () => app.openMuseum(), ''), btn(t('Title'), () => app.toTitle(), ''), btn(t('New Run'), () => app.newRunFlow(), 'primary')));
   clear(root).append(h('div', { class: 'results screen' }, canvas, body));
   const sc = liveScene(canvas, { act: win ? 3 : 1, party: true, partyPose: win ? 'victory' : 'idle', dim: 0.45 });
-  app.audio.music(win ? 'map' : 'title');
   return () => sc.stop();
 }
 

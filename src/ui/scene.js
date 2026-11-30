@@ -21,15 +21,21 @@ export function liveScene(canvas, { act = 1, party = false, enemy = null, icon =
   let last = performance.now();
   let t = 0;
   let stopped = false;
+  let bounds;
+  let stationary = false;
+  const observer = new ResizeObserver(([entry]) => { bounds = entry.contentRect; stationary = false; });
+  observer.observe(canvas);
   if (actors && partyPose === 'victory') for (const a of Object.values(actors)) a.play('victory');
   const frame = (now) => {
     if (stopped) return;
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
-    t += dt;
     const reduced = document.documentElement.classList.contains('reduced-motion');
+    if ((reduced && stationary) || document.hidden) { raf = requestAnimationFrame(frame); return; }
+    stationary = reduced;
+    t += dt;
     const sceneTime = reduced ? 0 : t;
-    const r = canvas.getBoundingClientRect();
+    const r = bounds || canvas.getBoundingClientRect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(1, Math.floor(r.width)), h = Math.max(1, Math.floor(r.height));
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -84,7 +90,7 @@ export function liveScene(canvas, { act = 1, party = false, enemy = null, icon =
     raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);
-  return { stop: () => { stopped = true; cancelAnimationFrame(raf); } };
+  return { stop: () => { stopped = true; observer.disconnect(); cancelAnimationFrame(raf); } };
 }
 
 // One-off still drawing of an enemy (bestiary, boss prep).

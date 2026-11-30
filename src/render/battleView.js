@@ -150,12 +150,17 @@ export class BattleView {
     return Math.min(this.h * 0.0037, this.w * 0.0021);
   }
 
+  stageX(fraction) {
+    const span = this.desktopComposition ? Math.min(this.w, Math.max(1060, this.h * 2.65)) : this.w;
+    return (this.w - span) / 2 + fraction * span;
+  }
+
   partyPos(id) {
     const [px, py] = PARTY_SLOTS[id];
     const boss = this.combat?.enemies.some((e) => e.tier === 'boss');
     const docket = this.h < 245 && boss ? Math.max(0, Math.min(213, this.w*.33) + 42 - this.w*PARTY_SLOTS.C[0]) : 0;
     // Keep room below the feet for the name, Defense and Recovery bar.
-    return [px*this.w + docket, Math.min(py*this.h, this.h-27)];
+    return [this.stageX(px) + docket, Math.min(py*this.h, this.h-27)];
   }
 
   enemyPos(a) {
@@ -169,7 +174,7 @@ export class BattleView {
     if (def.flying) y -= this.h * 0.2;
     const maxScale = (y - this.h * 0.2) / artH;
     scale = Math.min(scale, Math.max(k * 0.6, maxScale));
-    return [ex * this.w, y, scale, b];
+    return [this.stageX(ex), y, scale, b];
   }
 
   hitTest(x, y) {

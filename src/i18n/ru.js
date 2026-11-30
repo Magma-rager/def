@@ -10,6 +10,10 @@
 import { VERSION } from '../version.js';
 
 const ui = {
+  'Choose one': 'Выберите одну карту',
+  'Available route': 'Доступный путь',
+  'Travelled route': 'Пройденный путь',
+  'In your deck: {card}': 'В вашей колоде: {card}',
   "Minimize": "Свернуть",
   "Maximize or restore": "Развернуть или восстановить",
   "Close window": "Закрыть окно",

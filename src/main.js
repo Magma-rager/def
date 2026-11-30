@@ -79,6 +79,7 @@ class App {
       window.addEventListener('focus', refreshKeys);
       this.desktop.onActive((active) => {
         this.desktopInactive = !active;
+        this.audio.setInactive(!active);
         if (!active && this.battle && !this.paused && !this.battle.ended) this.pause();
         this.last = performance.now();
       });
