@@ -12,6 +12,7 @@ on:
       - 'tests/**'
       - 'tools/**'
       - 'package*.json'
+      - 'storefront/**'
 
 permissions:
   contents: read
@@ -69,6 +70,24 @@ jobs:
           node desktop/node_modules/playwright/cli.js install chromium
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node desktop/smoke.mjs "$env:SB_ELECTRON" desktop/out/smoke
+      - name: Verify desktop controls, display recovery and lifecycle
+        run: node desktop/pc-smoke.mjs "$env:SB_ELECTRON" desktop/out/pc-verification
+      - name: Profile the extracted package
+        env:
+          SB_PROFILE_SECONDS: '35'
+        run: node desktop/profile.mjs "$env:SB_ELECTRON" desktop/out/performance.json
+      - name: Assemble and check itch.io and Steam depot candidates
+        run: |
+          node desktop/storefront.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $embedded = (Get-FileHash (Resolve-Path desktop/out/extracted/SignalBreak/FONT-LICENSES.txt)).Hash
+          if ((Get-FileHash dist/FONT-LICENSES.txt).Hash -ne $embedded) { throw 'Font notices differ from the portable archive.' }
+          $html5 = (Get-ChildItem desktop/out/storefront/*-itch-html5.zip).FullName
+          Expand-Archive $html5 desktop/out/itch-check
+          if (!(Test-Path desktop/out/itch-check/index.html) -or (Get-FileHash desktop/out/itch-check/FONT-LICENSES.txt).Hash -ne $embedded) {
+            throw 'Missing index or licensing in itch HTML5 ZIP.'
+          }
+          if ((Get-FileHash desktop/out/storefront/steam/content/windows/FONT-LICENSES.txt).Hash -ne $embedded) { throw 'Missing licensing in Steam depot.' }
       - name: Play a complete offline campaign from the extracted Windows app
         env:
           SB_CAMPAIGN_OFFLINE: '1'
@@ -82,6 +101,8 @@ jobs:
           path: |
             desktop/out/smoke
             desktop/out/acceptance
+            desktop/out/pc-verification
+            desktop/out/performance.json
           if-no-files-found: warn
       - name: Archive the verified portable package
         uses: actions/upload-artifact@v4
@@ -90,5 +111,16 @@ jobs:
           path: |
             desktop/out/SignalBreak-*-Windows-x64.zip
             desktop/out/SignalBreak-*-Windows-x64.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Archive private storefront packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: SignalBreak-storefront-packages
+          path: |
+            desktop/out/storefront
+            storefront/STEAM.md
+            storefront/ITCH.md
           if-no-files-found: error
           compression-level: 0

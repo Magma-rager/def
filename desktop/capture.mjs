@@ -76,6 +76,10 @@ try {
     }
   };
   await battle();
+  for (let i=0; i<35 && !(await p.locator('.reward-cards .card').count()); i++) {
+    if (await p.locator('.dlg-skip').count()) await p.locator('.dlg-skip').last().click();
+    await pause(200);
+  }
   await p.locator('.reward-cards .card').first().waitFor();
   mark('Draft attacks, Artes and tactical support');
   await shot('05-card-rewards'); await p.locator('.reward-cards .card').first().click(); await pause(1100);
