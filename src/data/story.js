@@ -29,11 +29,11 @@ export const SCENES = {
     { who: 'dev', text: '...There were supposed to be.' },
   ],
   boss_intro_clockwork_regent: [
-    { who: 'dev', text: 'The Clockwork Regent! My masterpiece of pacing. It locks your cards and steals your time. Combos are NOT allowed in its throne room.' },
+    { who: 'dev', text: 'The Clockwork Regent! My masterpiece of pacing. It locks your cards and gets faster when its spring overwinds. Combos are NOT allowed in its throne room.' },
     { who: 'V', text: 'Then we\'ll make them fast.' },
   ],
   boss_intro_scrap_tyrant: [
-    { who: 'dev', text: 'The Scrap Tyrant is built from every feature I cut. It eats Churn charges. It hides behind barriers. It\'s, um, a metaphor.' },
+    { who: 'dev', text: 'The Scrap Tyrant is built from every feature I cut. It compacts anything in reach and hides behind barriers. It\'s, um, a metaphor.' },
     { who: 'gran', text: 'A metaphor with Guard. Hessa, Sunderline pierces it. Remember that.' },
   ],
   boss_win_act1: [
@@ -44,12 +44,12 @@ export const SCENES = {
   act2_intro: [
     { who: 'sys', text: 'ACT II: THE BROKEN PROTOCOL.' },
     { who: 'gran', text: 'The art changes. The enemies get smarter. They\'re reading our hands now.' },
-    { who: 'dev', text: 'The protocol layer! Where I put all the anti-cheese. You will NOT be repeating the same combo here.' },
+    { who: 'dev', text: 'The protocol layer! Where I put all the anti-cheese. Mind the Lock timers and check the suit before you cross.' },
     { who: 'C', text: 'He says that like we were going to.' },
   ],
   boss_intro_protocol_auditor: [
-    { who: 'dev', text: 'The Protocol Auditor checks your last two combos. Open with the same strength or finish with the same arte, and it writes you a Citation. Variety is MANDATORY.' },
-    { who: 'gran', text: 'An enemy that punishes autopilot. Ozmund, that\'s a good design.' },
+    { who: 'dev', text: 'The Protocol Auditor freezes cards for inspection. When Strict Mode starts, it sweeps the entire party. Compliance is MANDATORY.' },
+    { who: 'gran', text: 'Then we watch the intent bubbles. Ozmund, that\'s a good design.' },
     { who: 'dev', text: 'It\'s a PUNISHMENT design!' },
   ],
   boss_intro_mirror_array: [
@@ -68,11 +68,11 @@ export const SCENES = {
     { who: 'V', text: 'Good. We\'re better at fighting than it is.' },
   ],
   boss_intro_the_corruptor: [
-    { who: 'dev', text: 'The Corruptor rewrites cards mid-flight. It shoves Glitches into your deck. It is every bug I never fixed.' },
+    { who: 'dev', text: 'The Corruptor changes suits in your hand. It shoves Glitches into your deck. It is every bug I never fixed.' },
     { who: 'gran', text: 'Churn the Glitches, keep the chain alive. We\'ve trained for this.' },
   ],
   boss_intro_signalbreak_core: [
-    { who: 'dev', text: 'The Signalbreak Core. It remembers every rule you broke. It has three phases and it is going to use your own strategy against you.' },
+    { who: 'dev', text: 'The Signalbreak Core. It remembers every rule you broke. It has three phases. At the end, watch for the barrier and the barrage.' },
     { who: 'gran', text: 'Then we play the whole game. Not one combo. All of it.' },
   ],
   ending: [

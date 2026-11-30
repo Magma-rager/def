@@ -102,7 +102,7 @@ export const ENEMIES = {
   },
   churn_snare: {
     name: 'Churn Snare', act: 1, tier: 'normal', hp: 32, actTime: 5.4, art: 'snare', size: 1,
-    lore: 'Punishes players who reroll. The dev wrote it after a bad review.',
+    lore: 'Crosses signal lines and changes card suits.',
     intents: {
       snare: scramble('Crosswire', 2),
       lash: atk('Lash', 6),
@@ -129,7 +129,7 @@ export const ENEMIES = {
   },
   latch_wisp: {
     name: 'Latch Wisp', act: 2, tier: 'normal', hp: 40, actTime: 5.6, art: 'wisp', size: 0.9, flying: true,
-    lore: 'Steals what you saved for later. Very relatable.',
+    lore: 'Flickers between frequencies and changes card suits.',
     intents: {
       latch: scramble('Wisp Flicker', 2),
       siphon: { kind: 'atk', name: 'Siphon', dmg: 6, desc: 'Strike for 6 and heal 6.', exec: (e, c, it) => { c.hitParty(e, it.target, c.edmg(e, 6)); c.healEnemy(e, 6); } },
@@ -316,7 +316,7 @@ export const ENEMIES = {
   },
   the_corruptor: {
     name: 'The Corruptor', act: 3, tier: 'boss', hp: 520, actTime: 5.8, art: 'corruptor', size: 2.1,
-    lore: 'A system-level fault that edits cards in flight.',
+    lore: 'A system-level fault that scrambles suits and corrupts the draw pile.',
     intents: {
       corrupt: { kind: 'glitch', name: 'Corrupt Deck', desc: 'Shuffle 2 Glitch cards into your draw pile (Churn them for free).', exec: (e, c) => c.addGlitch(e, 2) },
       bleed: scramble('Signal Bleed', 3),
