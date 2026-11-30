@@ -1,7 +1,10 @@
 const { app, BrowserWindow, dialog, ipcMain, powerMonitor, protocol, screen, session } = require('electron');
 const fs = require('node:fs/promises');
+const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const { normalizeDisplay, windowedBounds } = require('./display.cjs');
+const { steamBridge } = require('./steam.cjs');
+const achievements = new Set(require('./steam-achievements.json'));
 
 const GAME_URL = 'signalbreak://game/index.html';
 const MAX_SAVE_BYTES = 2 * 1024 * 1024;
@@ -12,6 +15,17 @@ app.commandLine.appendSwitch('disable-background-networking');
 protocol.registerSchemesAsPrivileged([
   { scheme: 'signalbreak', privileges: { standard: true, secure: true } },
 ]);
+
+let steamApp;
+let steamSdk;
+try {
+  const config = JSON.parse(readFileSync(path.join(process.resourcesPath, 'steam.json'), 'utf8'));
+  if (process.platform === 'win32' && Number.isSafeInteger(config.appId) && config.appId > 0 && config.appId <= 0xffffffff) {
+    steamSdk = require(path.join(process.resourcesPath, 'steamworks', 'index.js'));
+    steamApp = config.appId;
+    if (config.overlay === true) steamSdk.electronEnableSteamOverlay(true);
+  }
+} catch { /* Optional storefront integration. */ }
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -29,6 +43,9 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 async function start() {
+  let client;
+  try { if (steamApp) client = steamSdk.init(steamApp); } catch { /* Standalone progression works offline. */ }
+  const steam = steamBridge(client, achievements);
   const html = await fs.readFile(path.join(__dirname, 'game.html'));
   const storage = session.defaultSession;
   protocol.handle('signalbreak', (request) => request.url === GAME_URL && request.method === 'GET'
@@ -61,6 +78,10 @@ async function start() {
   let closePrompt = false;
   const fromGame = (event) => event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame &&
     event.senderFrame.url === GAME_URL;
+  ipcMain.handle('signalbreak:steam-status', (event) => fromGame(event) && steam.available);
+  ipcMain.handle('signalbreak:steam-achievements', (event, ids) => fromGame(event) && steam.sync(ids));
+  ipcMain.handle('signalbreak:steam-load', (event) => fromGame(event) ? steam.read() : { status: 'unavailable' });
+  ipcMain.handle('signalbreak:steam-write', (event, text, token) => fromGame(event) ? steam.write(text, token) : 'unavailable');
   const displayFile = path.join(app.getPath('userData'), 'display.json');
   let display = normalizeDisplay();
   try { display = normalizeDisplay(JSON.parse(await fs.readFile(displayFile, 'utf8'))); } catch { /* defaults */ }

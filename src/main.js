@@ -2,7 +2,7 @@
 import { Run } from './engine/run.js';
 import { Save } from './engine/save.js';
 import { makeTransfer, MAX_TRANSFER_BYTES, parseTransfer } from './engine/saveTransfer.js';
-import { addRunRecipe, canStartWith } from './engine/progression.js';
+import { achievementProgress, addRunRecipe, canStartWith } from './engine/progression.js';
 import { AudioEngine } from './audio/audio.js';
 import { CARDS } from './data/cards.js';
 import { RELICS } from './data/relics.js';
@@ -73,6 +73,10 @@ class App {
           .map(([action, icon, label]) => h('button', { type: 'button', 'data-window-action': action, 'aria-label': t(label), title: t(label), onclick: () => this.desktop.windowAction(action) }, icon)));
       root.before(this.windowBar);
       this.syncDisplay({ mode: 'windowed' });
+      this.desktop.steamStatus?.().then((available) => {
+        this.steamAvailable = available;
+        this.syncSteamAchievements();
+      }).catch(() => {});
       this.desktop.getDisplay().then((settings) => this.syncDisplay(settings)).catch(() => {});
       const refreshKeys = () => navigator.keyboard?.getLayoutMap?.().then((map) => { this.layoutKeys = map; this.battle?.refreshBindings(); }).catch(() => {});
       refreshKeys();
@@ -188,6 +192,7 @@ class App {
     if (!this.storageNotice(saved.ok, saved.changed)) return false;
     this.meta = saved.meta;
     for (const id of saved.earned) this.progressNotice.add(id);
+    this.syncSteamAchievements();
     if (!this.battle) this.announceProgress();
     return true;
   }
@@ -248,6 +253,51 @@ class App {
         if (result === 'saved' || result === 'pending') location.reload();
         else this.toast(result === 'changed' ? t('This save changed in another tab. Reload the last checkpoint.') : t('Save import failed.'));
       });
+  }
+  syncSteamAchievements() {
+    if (!this.steamAvailable || this.steamSyncing) return;
+    const ids = achievementProgress(this.meta).filter((item) => item.earned).map((item) => item.id);
+    const signature = ids.join(',');
+    if (!ids.length || signature === this.steamSynced) return;
+    this.steamSyncing = true;
+    this.desktop.steamAchievements(ids).then((ok) => {
+      if (ok) this.steamSynced = signature;
+    }).catch(() => {}).finally(() => {
+      this.steamSyncing = false;
+      if (this.steamSynced === signature) this.syncSteamAchievements();
+    });
+  }
+  async steamCloud() {
+    try {
+      if (!this.saveBeforeExit()) return;
+      const remote = await this.desktop.steamLoad();
+      if (remote.status !== 'found' && remote.status !== 'empty') {
+        this.toast(t('Steam Cloud is unavailable.'));
+        return;
+      }
+      const local = Save.exportProfile();
+      if (!local) return;
+      const upload = async () => {
+        if (!this.saveBeforeExit()) return;
+        const current = Save.exportProfile();
+        if (!current) return;
+        try {
+          const status = await this.desktop.steamWrite(makeTransfer(current), remote.token);
+          this.toast(status === 'saved' ? t('Steam Cloud backup saved.') : status === 'changed' ?
+            t('The Steam Cloud copy changed. Review it again before replacing it.') : t('Steam Cloud backup failed.'));
+        } catch { this.toast(t('Steam Cloud backup failed.')); }
+      };
+      const close = this.modal(h('div', { class: 'panel' }, h('h2', {}, t('Steam Cloud')),
+        h('p', {}, t('Local saves work independently. Choose which copy to keep when moving to another computer.')),
+        h('div', { class: 'row-btns' }, btn(t('Done'), () => close(), 'primary'),
+          btn(t('Back up local copy'), () => {
+            close();
+            if (remote.status === 'found') this.confirm(t('Replace Steam Cloud copy?'),
+              t('This replaces the remote checkpoint and Museum records with the local profile.'), t('Replace save'), upload);
+            else upload();
+          }, 'small'),
+          remote.status === 'found' ? btn(t('Restore cloud copy'), () => { close(); this.confirmSaveImport(remote.text); }, 'small') : null)), { dismiss: true });
+    } catch { this.toast(t('Steam Cloud is unavailable.')); }
   }
   announceProgress() {
     const n = this.progressNotice.size;
@@ -490,6 +540,7 @@ class App {
       return null;
     }
     this.run = null;
+    this.syncSteamAchievements();
     return saved.summary;
   }
 
@@ -722,7 +773,8 @@ class App {
       fileInput,
       canTransfer ? h('div', { class: 'row-btns' },
         btn(t('Export save'), () => this.exportSave(), 'small'),
-        btn(t('Import save'), () => this.desktop ? this.chooseDesktopSave() : fileInput.click(), 'small')) : null,
+        btn(t('Import save'), () => this.desktop ? this.chooseDesktopSave() : fileInput.click(), 'small'),
+        this.steamAvailable ? btn(t('Steam Cloud'), () => this.steamCloud(), 'small') : null) : null,
       h('div', { class: 'row-btns' },
         btn(t('Replay tutorial hints'), () => {
           // every lesson shows again at its moment in the next battles; runs, unlocks and records stay
