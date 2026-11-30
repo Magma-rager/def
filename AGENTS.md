@@ -19,3 +19,25 @@ stamp through the existing `Mirror web app` workflow and provide the current pla
 finished report. CLAUDE.md records the historical distribution routes. Treat unreachable or stale
 routes as such. Ship previews in the development version sequence. Phase 12 and the planned human
 beta remain separate milestones.
+
+## Verify artifact delivery before handing off a link
+
+1. Identify the exact requested package, version and build reference. Read it back, verify its
+   archive contents and record its size and SHA-256 before choosing a delivery route.
+2. Check the recipient's delivery surface and access requirements first. A workspace path is a
+   local reference. A GitHub Actions listing verifies that an artifact is stored. A localhost
+   response verifies the server in its own environment. Each needs a separate transfer check
+   before it can serve as a download handoff.
+3. Use the exact URL returned by the attachment, hosting or preview service. Check that the route
+   is enabled in the active environment. Exercise the delivered URL from outside the file's host
+   in a matching access context where available. Follow redirects, download the full payload, and
+   compare its size and SHA-256 with the intended archive. A successful page request, HEAD response,
+   file listing or partial-content check alone is insufficient.
+4. Report only the evidence obtained. Distinguish a successful test transfer from confirmed access
+   in the recipient's own account or client. State any required sign-in and the verified expiry.
+   When only build, storage or local service evidence exists, describe that state and leave out a
+   download link until the recipient-facing route has evidence.
+5. After a reported failure, inspect the exact rendered destination and reproduce the failing
+   layer as closely as possible. Reuse the verified package and switch to a materially different
+   authorized delivery route, or establish what changed before retrying the same one. Preserve the
+   intended audience and unpublished status. Keep signed credentials out of public logs and source.
