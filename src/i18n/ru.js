@@ -10,6 +10,11 @@
 import { VERSION } from '../version.js';
 
 const ui = {
+  "Wait": "Ждите",
+  "Queue": "Очередь",
+  "Combo": "Комбо",
+  "1 attack": "1 удар",
+  "R{n}+": "Р{n}+",
   'Choose one': 'Выберите одну карту',
   'Available route': 'Доступный путь',
   'Travelled route': 'Пройденный путь',

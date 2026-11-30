@@ -437,18 +437,16 @@ while (Date.now() < deadline) {
     case 'surgery': await clickText('Leave'); break;
     case 'treasure': { const r = await p.$('.relic-badge:not(.faded)'); if (r) await r.click(); if (!(await clickText('Continue'))) await clickText('Leave (take Scrap only)'); break; }
     case 'bossprep': {
-      // Act II boss: take the Volatile gamble so both preparation paths get exercised
-      if (st && st.act === 2 && !done.has('volatile')) {
-        done.add('volatile');
-        await click('.choice.volatile');
-        await p.waitForTimeout(400);
-        const dec = await p.evaluate(() => window.__sb.run.d.bossDecisions.at(-1));
-        const shown = await p.$eval('.modal h2', (e) => e.textContent).catch(() => '');
-        check('Volatile boss prep rolled and shown', dec && dec.prep === 'volatile' && shown.startsWith(L('Volatile: {v}').split('{')[0].trim()), `${shown}`);
-        await click('.modal .btn.primary');
+      if (st && st.act === 2 && !done.has('scout')) {
+        done.add('scout');
+        check('Boss prep offers three deterministic plans', await p.locator('.prep-plans .choice').count() === 3);
+        await click('.prep-plans .choice:nth-child(2)');
         await p.waitForTimeout(500);
-        await reloadAndContinue('Volatile boss fight');
-        check('Volatile outcome survives reload', (await p.evaluate(() => window.__sb.run.d.bossDecisions.at(-1).prep)) === 'volatile');
+        const decision = await p.evaluate(() => window.__sb.run.d.bossDecisions.at(-1));
+        check('Scout Report applies to the actual boss fight', decision?.prep === 'prepared' && decision.planId === 'scout' &&
+          await p.evaluate(() => window.__sb.battle?.combat.prep.bossExposed === 6));
+        await reloadAndContinue('Scout Report boss fight');
+        check('The selected plan survives reload', (await p.evaluate(() => window.__sb.run.d.bossDecisions.at(-1).planId)) === 'scout');
         break;
       }
       await click('.prep-plans .choice');

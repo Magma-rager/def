@@ -54,6 +54,20 @@ function shortReason(chk, fallback) {
   return fallback;
 }
 
+function reserveReason(chk) {
+  switch (chk.reason) {
+    case 'rank': return t('R{n}+', { n: chk.text.p.n });
+    case 'owner': return ownerInitial(chk.text.p.hero.hero);
+    case 'momentum': return `${chk.text.p.n}M`;
+    case 'locked': return `🔒 ${num(chk.text.p.s.n, 1)}`;
+    case 'needbasic': return t('Basic');
+    case 'needcard': return t('1 attack');
+    case 'nocombo': return t('Combo');
+    case 'queue': return t('Queue');
+    default: return t('Wait');
+  }
+}
+
 function recipeResultParts(sum) {
   const parts = [];
   if (sum.dmg) parts.push(t('{n} damage', { n: sum.dmg }));
@@ -1181,8 +1195,11 @@ export class BattleScreen {
       el.classList.toggle('legal', chk.ok);
       el.classList.toggle('illegal', !chk.ok);
       const note = el.querySelector('.res-reason');
-      const why = chk.ok ? '' : shortReason(chk, msg(chk.text));
+      const why = chk.ok ? '' : reserveReason(chk);
       if (note.textContent !== why) note.textContent = why;
+      const name = cardName(c.def(uid).id);
+      const label = chk.ok ? name : `${name} · ${msg(chk.text)}`;
+      if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
     }
   }
 }
