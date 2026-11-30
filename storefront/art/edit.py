@@ -48,8 +48,6 @@ with tempfile.TemporaryDirectory() as work:
         subs.append(f'{i+1}\n{time(begin+.08)} --> {time(end-.04)}\n{label}\n')
     captions = target / 'SignalBreak.en.srt'
     captions.write_text('\n'.join(subs), encoding='utf-8')
-    temporary_captions = temp / 'caption.srt'
-    temporary_captions.write_text(captions.read_text(),encoding='utf-8')
     filters = []
     inputs = ''
     for i, (start,end) in enumerate(ranges):
@@ -57,11 +55,18 @@ with tempfile.TemporaryDirectory() as work:
         filters.append(f'[1:a]atrim={start}:{end},asetpts=PTS-STARTPTS[a{i}]')
         inputs += f'[v{i}][a{i}]'
     filters.append(inputs+f'concat=n={len(ranges)}:v=1:a=1[game][music]')
-    style = 'FontName=DejaVu Sans,FontSize=19,BorderStyle=3,BackColour=&H60211B24,Outline=1,MarginV=27,Alignment=8'
-    filters.append(f"[game]subtitles='{temporary_captions}':force_style='{style}'[captions]")
+    overlays = []
+    for i, (begin, label) in enumerate(effective_marks):
+        end = effective_marks[i+1][0] if i+1 < len(effective_marks) else offset
+        label_file = temp / f'label-{i}.txt'
+        label_file.write_text(label, encoding='utf-8')
+        overlays.append(f"drawtext=font='DejaVu Sans':textfile='{label_file}':"
+                        "fontsize=43:fontcolor=0xffe6ba:box=1:boxcolor=0x15101b@0.84:"
+                        f"boxborderw=13:x=(w-tw)/2:y=54:enable='between(t,{begin+.08:.3f},{end-.04:.3f})'")
+    filters.append('[game]'+','.join(overlays)+'[captions]')
     filters.append('[2:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1,format=yuv420p,trim=duration=3,fade=t=out:st=2.65:d=0.35[logo]')
     filters.append('[captions][logo]concat=n=2:v=1:a=0[v]')
-    filters.append(f'[music]afade=d=0.25,afade=t=out:st={offset-.55}:d=0.5,apad=pad_dur=3,loudnorm=I=-16:LRA=8:TP=-1.5[a]')
+    filters.append(f'[music]afade=d=0.25,afade=t=out:st={offset-.55}:d=0.5,apad=pad_dur=3,loudnorm=I=-16:LRA=8:TP=-2[a]')
     run('-i',capture/'gameplay-source.mp4','-itsoffset','0.10','-i',capture/'gameplay-mix.webm',
         '-loop',1,'-framerate',30,'-i',args.capsules.resolve()/'steam-main.jpg',
         '-filter_complex_threads',2,'-filter_complex',';'.join(filters),

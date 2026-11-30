@@ -95,7 +95,13 @@ jobs:
         env:
           SB_CAMPAIGN_OFFLINE: '1'
           SB_MINUTES: '32'
-        run: node tools/accept8.mjs campaign en 1180 780 desktop/out/acceptance
+        run: |
+          node tools/accept8.mjs campaign en 1180 780 desktop/out/acceptance 2>&1 | Tee-Object campaign.log
+          if ($LASTEXITCODE -ne 0) {
+            $last = Get-Content campaign.log -Tail 20
+            Write-Output "::error::$($last -join ' | ')"
+            exit 1
+          }
       - name: Archive test evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -106,6 +112,8 @@ jobs:
             desktop/out/acceptance
             desktop/out/pc-verification
             desktop/out/performance.json
+            campaign.log
+            native-smoke.log
           if-no-files-found: warn
       - name: Archive the verified portable package
         uses: actions/upload-artifact@v4

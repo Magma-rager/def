@@ -1,0 +1,38 @@
+name: Inspect a Windows verification run
+on:
+  push:
+    branches: [claude/adoring-newton-e9l4sf]
+    paths: ['.github/workflows/windows-evidence.yml']
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Workflow run ID to inspect
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run || '46402450559' }}
+          name: SignalBreak-Windows-verification
+          path: evidence
+      - name: Report acceptance disposition
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          matches = list(Path("evidence").rglob("*results.json"))
+          def notice(label, data):
+              print("::notice::" + label + " " + json.dumps(data, ensure_ascii=True).replace("%","%25"))
+          notice("Expected evidence", sorted(str(q) for q in Path("evidence").rglob("*") if q.is_file() and q.suffix in {".json", ".png", ".jpg"}))
+          for file in matches:
+              data = json.loads(file.read_text())
+              notice("Campaign outcome", {key:data.get(key) for key in ("disposition","seed","seen","recoveries","errors")})
+              notice("Failed checks", [c for c in data.get("results",[]) if not c["ok"]])
+          PY
