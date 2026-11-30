@@ -33,6 +33,7 @@ try {
   await p.reload();
   await p.locator('.title-menu').waitFor();
   await title('Settings').click();
+  await p.locator('#set-hints').uncheck();
   await title('Done').click();
   const now = Date.now();
   video = spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','x11grab','-framerate','30','-video_size','1920x1080',
@@ -68,6 +69,7 @@ try {
   const battle = async () => {
     for(let i=0;i<220 && await p.evaluate(() => !!window.__sb.battle);i++) {
       if (await p.locator('.dlg-skip').count()) await p.locator('.dlg-skip').last().click();
+      else if (await title('Got it').count()) await title('Got it').click();
       else if (await p.locator('.modal').count() && await title('Continue').count()) await title('Continue').click();
       else await uiPerform(p, await uiDecision(p,'quick'));
       await pause(250);
