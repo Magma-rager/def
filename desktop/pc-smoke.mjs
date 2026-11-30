@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { _electron } from 'playwright';
+
+const [executable, dirname = 'desktop/out/pc-verification'] = process.argv.slice(2);
+if (!executable) throw Error('Pass the packaged executable');
+const out = path.resolve(dirname);
+await fs.mkdir(out, { recursive: true });
+const userData = await fs.mkdtemp(path.join(os.tmpdir(), 'sb-pc-'));
+await fs.writeFile(path.join(userData, 'display.json'), '{"mode":"bad","resolution":"40x20","scale":20}');
+const launch = () => _electron.launch({ executablePath: path.resolve(executable), args: [`--user-data-dir=${userData}`] });
+let app = await launch();
+const errors = [];
+const report = [];
+const step = (label) => { console.log('PASS', label); report.push(label); };
+const byText = (page, name) => page.getByRole('button', { name, exact: true });
+try {
+  let p = await app.firstWindow();
+  p.on('pageerror', e => errors.push(e.message));
+  await p.locator('.title-menu').waitFor();
+  assert.deepEqual(await p.evaluate(() => window.signalBreakDesktop.getDisplay()), { mode: 'windowed', resolution: 'auto', scale: 1 });
+  step('Invalid persistent display preferences recover to safe defaults');
+  await byText(p, 'Settings').click();
+  await byText(p, 'Keyboard controls').click();
+  const binding = p.locator('[data-bind="heroC"]');
+  await binding.click();
+  await p.keyboard.press('KeyQ');
+  await p.getByRole('status').filter({ hasText: 'Already bound' }).waitFor();
+  await p.keyboard.press('KeyZ');
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('signalbreak.settings.v1')).bindings.heroC), 'KeyZ');
+  await p.locator('.pc-settings').getByRole('button', { name:'Done', exact:true }).click();
+  await byText(p, 'Display').click();
+  for (const mode of ['borderless','fullscreen','windowed']) {
+    await p.locator('#pc-mode').selectOption(mode);
+    if (mode === 'windowed') await p.locator('#pc-resolution').selectOption('1280x720');
+    await p.locator('#pc-scale').selectOption('1.15');
+    await byText(p, 'Apply display settings').click();
+    await p.getByText('Display settings saved.', { exact: true }).waitFor();
+    assert.equal(await p.evaluate(() => document.documentElement.classList.contains('pc-windowed')), mode === 'windowed');
+    assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor()), 1.15);
+  }
+  step('Windowed, borderless, fullscreen and interface scale apply through visible controls');
+  await p.locator('.pc-settings').getByRole('button', { name:'Done', exact:true }).click();
+  await byText(p, 'Done').click();
+  await p.evaluate(() => { window.__sb.settings.hints = false; window.__sb.saveSettings(); });
+  await byText(p, 'New Run').click(); await byText(p, 'Begin').click();
+  await p.locator('.dlg-skip').first().click();
+  await p.locator('.map-node.avail').first().click(); await byText(p, 'Travel').click();
+  await p.locator('.battle .hand .card:not(.leaving)').first().waitFor();
+  const state = await p.evaluate(() => window.__sb.desktopInactive);
+  assert.equal(state, false, 'actual window is active');
+  const starter = () => p.evaluate(() => window.__sb.battle.combat.starter());
+  await p.keyboard.press('KeyZ'); assert.equal(await starter(), 'C');
+  await p.locator('.battle .hand .card:not(.leaving)').first().click({ button: 'right' });
+  await p.locator('.card-actions').waitFor();
+  await p.keyboard.press('KeyE'); assert.equal(await starter(), 'C');
+  await p.locator('.card-actions').getByRole('button', { name: /^RESERVE ·/ }).click();
+  assert.equal(await p.evaluate(() => window.__sb.battle.combat.reserve.length), 1);
+  await p.locator('.battle .hand .card:not(.leaving)').first().click({ button: 'right' });
+  await p.locator('.card-actions').getByRole('button', { name: /^CHURN ·/ }).click();
+  assert.ok(await p.evaluate(() => window.__sb.battle.combat.stats.churns > 0));
+  step('Remapped hero selection, modal shortcut guard and right-click Reserve/Churn');
+  // Fixture opens all four Reserve slots and fills them with actual card instances for each direct-key check.
+  for (const [i, key] of [[2, 'Digit9'], [3, 'Digit0']]) {
+    const uid = await p.evaluate((i) => {
+      const b = window.__sb.battle, c = b.combat;
+      if (c.combo) c.finishCombo('forced');
+      c.phase = 'PRE'; c.reserveLatchUntil = 0;
+      for (const hero of Object.values(c.heroes)) hero.recoverUntil = 0;
+      c.relics.add('spare_pockets'); c.mutations.add('deep_pockets');
+      const cards = [...c.cards].filter(([, inst]) => c.def(inst.uid)?.id === 'scrapline' || c.categoryOf(inst.uid) === 'basic').slice(0, 4).map(([id]) => id);
+      c.reserve = cards;
+      c.hand = c.hand.map(id => cards.includes(id) ? null : id);
+      c.draw = c.draw.filter(id => !cards.includes(id));
+      c.discard = c.discard.filter(id => !cards.includes(id));
+      if (!c.check(cards[i]).ok) throw Error(JSON.stringify(c.check(cards[i])));
+      b.updateHud(true);
+      return cards[i];
+    }, i);
+    assert.ok(uid);
+    await p.keyboard.press(key);
+    await p.waitForFunction((id) => !window.__sb.battle.combat.reserve.includes(id), uid);
+    await p.evaluate(() => { const c = window.__sb.battle.combat; for (let i=0;i<12 && c.executing;i++) c.update(.1); });
+  }
+  step('Reserve slots three and four execute their directly bound cards');
+  const t = await p.evaluate(() => window.__sb.battle.combat.t);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize());
+  await p.waitForFunction(() => window.__sb.desktopInactive);
+  await p.waitForTimeout(350);
+  assert.ok((await p.evaluate(() => window.__sb.battle.combat.t)) - t < .20);
+  await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.restore(); win.focus(); });
+  await p.waitForFunction(() => !window.__sb.desktopInactive);
+  assert.equal(await p.evaluate(() => window.__sb.paused), true);
+  step('Native minimize freezes combat and restore requires explicit resume');
+  await byText(p, 'Resume').click();
+  for (const [width,height,scale] of [[1280,720,1],[1366,768,1],[1920,1080,1],[2560,1440,1],[3440,1440,1],[1366,768,2]]) {
+    const cdp = await p.context().newCDPSession(p);
+    await cdp.send('Emulation.setDeviceMetricsOverride',{ width,height,deviceScaleFactor:scale,mobile:false });
+    await p.waitForTimeout(130);
+    assert.ok(await p.locator('.battle .hand .card').first().isVisible());
+    await p.screenshot({ path: path.join(out, `pc-${width}x${height}@${scale}.jpg`), quality: 75 });
+    await cdp.detach();
+  }
+  step('Renderer exercised six PC viewport/DPI profiles');
+  await byText(p, 'Pause').click(); await byText(p, 'Settings').click(); await byText(p, 'Keyboard controls').click();
+  await byText(p, 'Reset shortcuts').click();
+  assert.equal(await p.evaluate(() => window.__sb.keys.heroC), 'KeyW');
+  await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
+  app = await launch(); p = await app.firstWindow(); await p.locator('.title-menu').waitFor();
+  assert.deepEqual(await p.evaluate(() => window.signalBreakDesktop.getDisplay()), { mode: 'windowed', resolution: '1280x720', scale: 1.15 });
+  assert.equal(await p.evaluate(() => window.__sb.keys.heroC), 'KeyW');
+  assert.deepEqual(errors, []);
+  step('Display preferences and reset bindings survive process relaunch');
+} finally {
+  await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
+  await fs.writeFile(path.join(out,'checks.json'), JSON.stringify({ report, errors },null,2));
+  await fs.rm(userData, { recursive:true, force:true, maxRetries:5, retryDelay:200 });
+}

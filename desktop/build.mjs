@@ -31,7 +31,7 @@ try {
   await fs.mkdir(stage);
   await fs.copyFile(path.join(dist, 'app.html'), path.join(stage, 'game.html'));
   await fs.copyFile(path.join(root, 'public', 'icon-512.png'), path.join(stage, 'icon.png'));
-  for (const file of ['main.cjs', 'preload.cjs']) await fs.copyFile(path.join(base, file), path.join(stage, file));
+  for (const file of ['main.cjs', 'preload.cjs', 'display.cjs']) await fs.copyFile(path.join(base, file), path.join(stage, file));
   await fs.writeFile(path.join(stage, 'package.json'), JSON.stringify({
     name: 'signalbreak', productName: 'SignalBreak', version: VERSION, main: 'main.cjs',
   }));

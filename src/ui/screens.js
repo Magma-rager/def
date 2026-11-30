@@ -317,6 +317,7 @@ export function rewardScreen(app, root) {
       if (p.cardTaken) el.classList.add(p.cardPicked === i ? 'picked' : 'faded');
       if (sel === i && !p.cardTaken) el.classList.add('selected');
       el.addEventListener('click', () => { if (p.cardTaken) return; sel = i; app.audio.sfx('card', { rank: CARDS[spec.id].rank }); render(); });
+      app.bindCardInspection(el, { uid: `rw${i}`, ...spec });
       cards.append(el);
     });
     takeBtn.disabled = p.cardTaken || sel === null;
@@ -369,6 +370,7 @@ export function shopScreen(app, root) {
     s.cards.forEach((it, i) => {
       const el = cardEl({ uid: `sh${i}`, ...it.spec }, { static: true });
       const wrap = h('div', { class: `shop-item ${it.sold ? 'sold' : ''}` }, el, h('div', { class: `price ${run.d.scrap < it.price ? 'poor' : ''}` }, it.sold ? t('SOLD') : `${it.price}`));
+      app.bindCardInspection(wrap, { uid: `sh${i}`, ...it.spec });
       if (!it.sold) wrap.addEventListener('click', () => {
         const r = run.shopBuy('card', i);
         app.audio.sfx(r.ok ? 'buy' : 'reject');

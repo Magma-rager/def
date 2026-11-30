@@ -11,10 +11,9 @@ import { cardEl, cardTooltip, fitCard, fitText, CAT_GLYPH } from './cardView.js'
 import { LESSONS, LESSON_PACE, pickLesson } from './lessons.js';
 import { knownDiscoveries, RECIPE_MAP } from '../data/recipes.js';
 import { seqChips } from './museum.js';
+import { keyAction } from './bindings.js';
 
 const OWNER_COL = { V: '#d0603f', C: '#b48cf0', S: '#e6c25a' };
-const HERO_KEYS = { KeyQ: 'V', KeyW: 'C', KeyE: 'S' };
-const KEY_OF = { V: 'Q', C: 'W', S: 'E' };
 // reasons an unplayable hand card shows on its face (others are shown by the card's own state)
 const SHOWN_REASONS = ['rank', 'owner', 'needbasic', 'momentum', 'junk', 'busy', 'heroes', 'queue', 'nocombo', 'needcard'];
 
@@ -178,6 +177,7 @@ export class BattleScreen {
     let hold = null;
     const endHold = () => { if (hold) clearTimeout(hold.timer); hold = null; };
     this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || this.app.modalOpen() || this.app.desktopInactive) return;
       const r = this.canvas.getBoundingClientRect();
       const hero = this.view.heroHitTest(e.clientX - r.left, e.clientY - r.top);
       if (hero) { this.doSelectHero(hero); return; }
@@ -187,10 +187,17 @@ export class BattleScreen {
         c.setTarget(uid);
         this.app.audio.sfx('click');
         endHold();
-        hold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { hold = null; this.showEnemyDetail(uid); }, 480) };
+        if (!this.app.desktop || e.pointerType !== 'mouse') hold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { hold = null; this.showEnemyDetail(uid); }, 480) };
       }
     });
     this.canvas.addEventListener('pointermove', (e) => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 12) endHold(); });
+    this.canvas.addEventListener('contextmenu', (e) => {
+      if (!this.app.desktop || this.app.modalOpen() || this.lessonOpen || this.ended) return;
+      e.preventDefault();
+      const r = this.canvas.getBoundingClientRect();
+      const uid = this.view.hitTest(e.clientX - r.left, e.clientY - r.top);
+      if (uid) this.showEnemyDetail(uid);
+    });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) this.canvas.addEventListener(ev, endHold);
     this.keyHandler = (e) => this.onKey(e);
     window.addEventListener('keydown', this.keyHandler);
@@ -213,6 +220,7 @@ export class BattleScreen {
       b.querySelector('.hb-n').textContent = ownerName(id);
     }
     this.pickCancel.title = t('Cancel');
+    this.refreshBindings();
     for (const s of this.slots) {
       s.box.querySelector('.slot-jam span').textContent = t('STATIC');
       const hint = s.box.querySelector('.swipe-hint');
@@ -222,6 +230,20 @@ export class BattleScreen {
     this.cashBtn.querySelector('.ctl-main').textContent = t('CASH OUT');
     this.flowBtn.querySelector('.ctl-main').textContent = t('+FLOW');
     this.guardBtn.querySelector('.ctl-main').textContent = t('+GUARD');
+  }
+
+  refreshBindings() {
+    for (const [id, button] of Object.entries(this.heroBtns || {})) {
+      button._sig = undefined;
+      button.dataset.shortcut = this.app.keyLabel(`hero${id}`);
+    }
+    for (const [i, slot] of this.slots.entries()) if (slot.box) slot.box.dataset.shortcut = this.app.keyLabel(`play${i + 1}`);
+    this.targetChip.title = `${t('Next target')} · ${this.app.keyLabel('target')}`;
+    this.cashBtn.title = `${t('Finish / Cash Out')} · ${this.app.keyLabel('finish')}`;
+    this.flowBtn.title = `${t('+FLOW')} · ${this.app.keyLabel('flow')}`;
+    this.guardBtn.title = `${t('+GUARD')} · ${this.app.keyLabel('guard')}`;
+    this.resSig = undefined;
+    this.paintRequested = true;
   }
 
   // Re-renders every text in the battle UI in the current language. Combat state is untouched.
@@ -287,13 +309,14 @@ export class BattleScreen {
       g = null;
     };
     box.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('.hand-menu') || this.app.modalOpen() || this.app.desktopInactive) return;
       const uid = this.slots[i].uid;
       if (!uid && !g && this.combat.heldSlots.has(i)) { this.cancelSlot(i); e.preventDefault(); return; }
       if (!uid || g) return;
       this.app.audio.unlock();
       g = { id: e.pointerId, uid, x0: e.clientX, y0: e.clientY, t0: performance.now(), dy: 0, moved: false, done: false };
       try { box.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-      lp = setTimeout(() => {
+      if (!this.app.desktop || e.pointerType !== 'mouse') lp = setTimeout(() => {
         if (g && !g.moved) { g.done = true; this.showDetail(uid); reset(); }
       }, 480);
       e.preventDefault();
@@ -324,52 +347,68 @@ export class BattleScreen {
     };
     box.addEventListener('pointerup', (e) => finish(e, false));
     box.addEventListener('pointercancel', (e) => finish(e, true));
-    box.addEventListener('contextmenu', (e) => e.preventDefault());
+    box.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (this.app.desktop) this.cardActions(this.slots[i].uid, i + 1);
+    });
   }
 
   onKey(e) {
-    if (e.defaultPrevented || this.app.modalOpen() || this.ended) return;
+    if (e.defaultPrevented || e.repeat || this.app.modalOpen() || this.app.desktopInactive || this.ended || e.target.closest?.('input, select, textarea, [contenteditable="true"]')) return;
     if (this.lessonOpen) {
       if ((e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') && performance.now() - this.lessonShownAt > 450) { this.closeLesson(false); e.preventDefault(); }
       return;
     }
     const c = this.combat;
     if (e.key === 'Escape' && this.pick) { this.endPick(true); e.preventDefault(); return; }
-    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { this.app.pause(); e.preventDefault(); return; }
+    if (e.key === 'Escape') { this.app.pause(); e.preventDefault(); return; }
     if (this.app.paused) return;
-    if (e.key === 'Backspace' || e.key === 'Delete') { this.cancelLast(); e.preventDefault(); return; }
-    if (HERO_KEYS[e.code] && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) { this.doSelectHero(HERO_KEYS[e.code]); e.preventDefault(); return; }
-    const n = parseInt(e.key, 10);
-    const digit = /^Digit[1-8]$/.test(e.code) ? parseInt(e.code.slice(5), 10) : n;
-    if (digit >= 1 && digit <= 6) {
-      const uid = c.hand[digit - 1];
+    const action = keyAction(this.app.keys, e) || (!this.app.desktop && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey &&
+      (e.code === 'Enter' ? 'finish' : e.code === 'Delete' ? 'takeBack' : null));
+    if (!action) return;
+    if ((e.key === ' ' || e.key === 'Enter') && e.target.closest?.('button, [role="button"], a')) return;
+    e.preventDefault();
+    if (action.startsWith('hero')) this.doSelectHero(action.at(-1));
+    else if (action === 'pause') this.app.pause();
+    else if (action === 'finish') this.doCashOut();
+    else if (action === 'takeBack') this.cancelLast();
+    else if (action === 'flow' || action === 'guard') this.doSpend(action);
+    else if (action === 'target' || action === 'targetPrevious') this.cycleTarget(action === 'target' ? 1 : -1);
+    else if (action === 'enemyInfo') this.showEnemyDetail(c.target);
+    else if (action === 'cardInfo') {
+      const uid = e.target.closest?.('[data-uid]')?.dataset.uid || this.root.querySelector('.hand .card:not(.leaving):hover, .reserve .res-card:hover')?.dataset.uid;
+      if (uid) this.showDetail(uid);
+    } else {
+      const i = Number(action.at(-1)) - 1;
+      const uid = action.startsWith('reserve') ? c.reserve[i] : c.hand[i];
+      if (!uid && action.startsWith('play') && c.heldSlots.has(i)) this.cancelSlot(i);
       if (!uid) return;
-      if (e.shiftKey) this.doChurn(uid);
-      else if (e.altKey) this.doStash(uid);
+      if (action.startsWith('churn')) this.doChurn(uid);
+      else if (action.startsWith('store')) this.doStash(uid);
       else this.doPlay(uid);
-      e.preventDefault();
-    } else if (digit === 7 || digit === 8) {
-      const uid = c.reserve[digit - 7];
-      if (uid) this.doPlay(uid);
-    } else if (e.key === ' ' || e.key === 'Enter') {
-      if (e.target.closest?.('button, [role="button"], a, input, select, textarea')) return;
-      this.doCashOut();
-      e.preventDefault();
-    } else if (e.code === 'KeyF') this.doSpend('flow');
-    else if (e.code === 'KeyG') this.doSpend('guard');
-    else if (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      this.cycleTarget();
-      e.preventDefault();
     }
   }
 
-  cycleTarget() {
+  cycleTarget(direction = 1) {
     const c = this.combat;
     const alive = c.aliveEnemies();
     if (alive.length < 2) return;
     const i = alive.findIndex((x) => x.uid === c.target);
-    c.setTarget(alive[(i + 1) % alive.length].uid);
+    c.setTarget(alive[(i + direction + alive.length) % alive.length].uid);
     this.app.audio.sfx('click');
+  }
+
+  cardActions(uid, index, reserved = false) {
+    if (!uid || this.ended || this.lessonOpen || this.app.modalOpen() || this.app.desktopInactive) return;
+    const c = this.combat;
+    const card = c.cards.get(uid);
+    if (!card) return;
+    const close = this.app.modal(h('div', { class: 'panel card-actions' }, h('h2', {}, cardName(card.id)),
+      h('p', { html: cardTooltip(card) }), h('div', { class: 'row-btns' },
+        btn(t('Play card') + ` · ${this.app.keyLabel(`${reserved ? 'reserve' : 'play'}${index}`)}`, () => { close(); this.doPlay(uid); }, 'primary'),
+        reserved ? null : btn(t('CHURN') + ` · ${this.app.keyLabel(`churn${index}`)}`, () => { close(); this.doChurn(uid); }, ''),
+        reserved ? null : btn(t('RESERVE') + ` · ${this.app.keyLabel(`store${index}`)}`, () => { close(); this.doStash(uid); }, ''),
+        btn(t('Cancel'), () => close(), '')), h('p', { class: 'dim' }, c.check(uid).ok ? t('Playable now') : msg(c.check(uid).text))), { dismiss: true });
   }
 
   // ───────────────────────── actions ─────────────────────────
@@ -487,7 +526,7 @@ export class BattleScreen {
   // ───────────────────────── frame ─────────────────────────
   frame(dt) {
     const c = this.combat;
-    if (!this.app.paused) {
+    if (!this.app.paused && !this.app.desktopInactive) {
       this.view.update(dt);
       c.update(dt);
       this.consumeEvents(c.drainEvents());
@@ -495,10 +534,10 @@ export class BattleScreen {
       this.lessons.poll -= dt;
       if (this.lessons.poll <= 0) { this.lessons.poll = 0.2; this.maybeLesson(); }
     }
-    if (!this.app.paused || this.paintRequested) {
+    if ((!this.app.paused && !this.app.desktopInactive) || this.paintRequested) {
       this.paintRequested = false;
       this.view.draw();
-      if (!this.app.paused) this.updateHud(false);
+      if (!this.app.paused && !this.app.desktopInactive) this.updateHud(false);
     }
     if (c.phase === 'END' && !this.ended) {
       this.ended = true;
@@ -665,7 +704,7 @@ export class BattleScreen {
       skip.textContent = t('Tap again: no more tips');
     });
     const card = h('div', { class: 'tut-card coach-card', role: 'dialog', 'aria-label': title },
-      h('div', { class: 'tut-title' }, title), h('div', { class: 'tut-body', html: body }), h('div', { class: 'coach-btns' }, ok, skip));
+      h('div', { class: 'tut-title' }, title), h('div', { class: 'tut-body', html: this.app.inputInstructions(L.key, body) }), h('div', { class: 'coach-btns' }, ok, skip));
     const box = this.root.getBoundingClientRect();
     const r = this.anchorRect(anchor);
     if (r) {
@@ -756,7 +795,7 @@ export class BattleScreen {
       h('h2', {}, enemyName(e.id, e.lvl)),
       h('p', { class: 'dim' }, `${t('HP {a}/{b}', { a: Math.ceil(e.hp), b: e.maxHp })}${st.length ? ' · ' + st.join(' · ') : ''}`),
       ...lines,
-      h('p', { class: 'dim small' }, t('Tap an enemy to make it your target · hold it to read it')),
+      h('p', { class: 'dim small' }, this.app.desktop ? t('Click an enemy to target it. Right-click to inspect.') : t('Tap an enemy to make it your target · hold it to read it')),
       btn(t('Close'), () => close(), 'primary')), { dismiss: true });
   }
 
@@ -779,7 +818,7 @@ export class BattleScreen {
       this.targetChip.querySelector('.tc-name').textContent = tgt ? enemyName(tgt.id, tgt.lvl) : '—';
       const many = c.aliveEnemies().length > 1;
       this.targetChip.classList.toggle('many', many);
-      this.targetChip.title = many ? t('Target: {e}. Tap an enemy, or here, to switch.', { e: tgt ? enemyName(tgt.id, tgt.lvl) : '' }) : t('Target: {e}', { e: tgt ? enemyName(tgt.id, tgt.lvl) : '' });
+      this.targetChip.title = this.app.desktop ? `${t('Next target')} · ${this.app.keyLabel('target')} / ${this.app.keyLabel('targetPrevious')}` : many ? t('Target: {e}. Tap an enemy, or here, to switch.', { e: tgt ? enemyName(tgt.id, tgt.lvl) : '' }) : t('Target: {e}', { e: tgt ? enemyName(tgt.id, tgt.lvl) : '' });
       this.targetChip.classList.remove('flash');
       void this.targetChip.offsetWidth;
       if (tgt) this.targetChip.classList.add('flash');
@@ -829,7 +868,7 @@ export class BattleScreen {
         else this.setNext(P.hasBasic && !narrowStrip ? t('NEXT <b>rank {n}+</b> · {hero}\'s arte or a basic attack', { n: Math.min(9, P.rank + 1), hero }) : t('NEXT <b>rank {n}+</b>', { n: Math.min(9, P.rank + 1) }));
       } else {
         const st = c.starter();
-        this.setNext(c.phase === 'PRE' && st ? t('<b>{hero}</b> starts: tap a basic attack ◆', { hero: ownerName(st) }) : '');
+        this.setNext(c.phase === 'PRE' && st ? (this.app.desktop ? t('<b>{hero}</b> starts: click a basic attack ◆', { hero: ownerName(st) }) : t('<b>{hero}</b> starts: tap a basic attack ◆', { hero: ownerName(st) })) : '');
       }
     }
     // hero buttons: state from the engine (Ready / Active / Acting / Committed / Recovering + bar), arte
@@ -1015,8 +1054,8 @@ export class BattleScreen {
         const state = { READY: t('Ready'), ACTIVE: t('Active'), ACTING: t('Acting'), COMMITTED: t('Committed'), RECOVERING: t('Recovering') }[st];
         b.title = item ? (pickBlocked ? `${ownerName(id)} · ${state}` : t('{hero} uses the kit', { hero: ownerName(id) }))
           : picking ? t('Brace {hero}', { hero: ownerName(id) })
-          : P.open ? (id === P.hero ? t('{hero} · {s} · attacking', { hero: ownerName(id), s: state }) : rel && rel.ok ? (late ? t('Relay to {hero} (key {k}) · little Flow left: FINISH or CASH OUT is safer', { hero: ownerName(id), k: KEY_OF[id] }) : t('Relay to {hero} (key {k})', { hero: ownerName(id), k: KEY_OF[id] })) : `${ownerName(id)} · ${rel ? msg(rel.text) : state}`)
-            : t('{hero} · {s} · starts the next combo (key {k})', { hero: ownerName(id), s: state, k: KEY_OF[id] });
+          : P.open ? (id === P.hero ? t('{hero} · {s} · attacking', { hero: ownerName(id), s: state }) : rel && rel.ok ? (late ? t('Relay to {hero} (key {k}) · little Flow left: FINISH or CASH OUT is safer', { hero: ownerName(id), k: this.app.keyLabel(`hero${id}`) }) : t('Relay to {hero} (key {k})', { hero: ownerName(id), k: this.app.keyLabel(`hero${id}`) })) : `${ownerName(id)} · ${rel ? msg(rel.text) : state}`)
+            : t('{hero} · {s} · starts the next combo (key {k})', { hero: ownerName(id), s: state, k: this.app.keyLabel(`hero${id}`) });
       }
       const bar = b.querySelector('.hb-bar');
       const f = st === 'RECOVERING' && c.heroes[id].recoverDur > 0 ? 1 - left / c.heroes[id].recoverDur : 0;
@@ -1048,6 +1087,16 @@ export class BattleScreen {
         if (uid) {
           const inst = c.cards.get(uid);
           const el = cardEl(inst, { battle: true });
+          if (this.app.desktop) {
+            el.setAttribute('role', 'button');
+            el.tabIndex = 0;
+            el.addEventListener('keydown', (event) => {
+              if (event.target !== el || event.repeat || this.app.modalOpen()) return;
+              if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.doPlay(uid); }
+              else if (event.shiftKey && event.code === 'F10') { event.preventDefault(); this.cardActions(uid, i + 1); }
+            });
+            el.append(btn('⋯', () => this.cardActions(uid, i + 1), 'hand-menu', { 'aria-label': t('Card actions') }));
+          }
           el.classList.add('enter');
           setTimeout(() => el.classList.remove('enter'), 320);
           s.box.append(el);
@@ -1098,7 +1147,7 @@ export class BattleScreen {
         s.state = st;
         const el = s.el;
         el.classList.toggle('churn-draw', churnDraw);
-        el.title = churnDraw ? t('Churn draw') : '';
+        el.title = this.app.desktop ? `${t('Play card')} · ${this.app.keyLabel(`play${i + 1}`)}\n${t('Right-click for card actions')}${why ? `\n${why}` : ''}` : churnDraw ? t('Churn draw') : '';
         el.classList.toggle('legal', chk.ok);
         el.classList.toggle('illegal', !chk.ok);
         el.classList.toggle('locked', locked);
@@ -1147,7 +1196,7 @@ export class BattleScreen {
       this.resEls = [];
       for (let i = 0; i < max; i++) {
         const uid = c.reserve[i];
-        const cell = h('div', { class: 'res-cell' });
+        const cell = h('div', { class: 'res-cell', 'data-shortcut': this.app.keyLabel(`reserve${i + 1}`) });
         if (uid) {
           const inst = c.cards.get(uid);
           const el = miniCard(c, uid, inst);
@@ -1159,7 +1208,13 @@ export class BattleScreen {
           });
           let lp;
           // hold for details; a re-render under the finger removes this element, so check it is still shown
-          el.addEventListener('pointerdown', () => { lp = setTimeout(() => { if (el.isConnected) this.showDetail(uid); }, 480); });
+          el.addEventListener('pointerdown', (event) => {
+            if (event.button === 0 && (!this.app.desktop || event.pointerType !== 'mouse')) lp = setTimeout(() => { if (el.isConnected) this.showDetail(uid); }, 480);
+          });
+          if (this.app.desktop) {
+            el.title = `${cardName(inst.id)} · ${this.app.keyLabel(`reserve${i + 1}`)}\n${t('Right-click for card actions')}`;
+            el.addEventListener('contextmenu', (event) => { event.preventDefault(); this.cardActions(uid, i + 1, true); });
+          }
           for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => clearTimeout(lp));
           cell.append(el);
           requestAnimationFrame(() => fitReserveCard(el));

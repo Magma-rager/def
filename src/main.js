@@ -17,6 +17,8 @@ import { BattleScreen } from './ui/battleScreen.js';
 import { LESSONS, migrateLessons } from './ui/lessons.js';
 import * as S from './ui/screens.js';
 import { museumModal } from './ui/museum.js';
+import { bindingLabel, bindingsWith } from './ui/bindings.js';
+import { openControls, openDisplay } from './ui/pcSettings.js';
 
 const RELIC_ICON = {
   badge: 'star', clock: 'hourglass', gauge: 'up', coin: 'coin', shield: 'shield', spiral: 'scramble', chain: 'lock', ladder: 'up',
@@ -36,6 +38,7 @@ class App {
     this.root = root;
     this.desktop = window.signalBreakDesktop || null;
     this.settings = Save.loadSettings();
+    this.keys = bindingsWith(this.settings.bindings);
     setLang(this.settings.lang || detectLang(typeof navigator !== 'undefined' ? navigator.languages || [navigator.language] : []));
     this.meta = Save.loadMeta();
     if (!this.meta.tut) this.meta.tut = {};
@@ -63,6 +66,23 @@ class App {
     this.systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
     this.systemMotion.addEventListener('change', () => this.syncMotion());
     this.syncMotion();
+    if (this.desktop) {
+      document.documentElement.classList.add('pc');
+      this.windowBar = h('div', { class: 'pc-window' }, h('span', {}, 'SIGNAL//BREAK'),
+        ...[['minimize', '−', 'Minimize'], ['maximize', '□', 'Maximize or restore'], ['close', '×', 'Close window']]
+          .map(([action, icon, label]) => h('button', { type: 'button', 'data-window-action': action, 'aria-label': t(label), title: t(label), onclick: () => this.desktop.windowAction(action) }, icon)));
+      root.before(this.windowBar);
+      this.syncDisplay({ mode: 'windowed' });
+      this.desktop.getDisplay().then((settings) => this.syncDisplay(settings)).catch(() => {});
+      const refreshKeys = () => navigator.keyboard?.getLayoutMap?.().then((map) => { this.layoutKeys = map; this.battle?.refreshBindings(); }).catch(() => {});
+      refreshKeys();
+      window.addEventListener('focus', refreshKeys);
+      this.desktop.onActive((active) => {
+        this.desktopInactive = !active;
+        if (!active && this.battle && !this.paused && !this.battle.ended) this.pause();
+        this.last = performance.now();
+      });
+    }
     const unlock = () => this.audio.unlock();
     window.addEventListener('pointerdown', unlock, { capture: true });
     window.addEventListener('click', unlock, { capture: true });
@@ -91,12 +111,14 @@ class App {
   }
 
   onResize() {
-    const W = window.innerWidth, H = window.innerHeight;
+    const W = window.innerWidth, H = this.desktop ? this.root.clientHeight : window.innerHeight;
     const r = document.documentElement.style;
     const insets = getComputedStyle(this.root);
     const horizontal = parseFloat(insets.paddingLeft) + parseFloat(insets.paddingRight);
     const usable = W - horizontal;
-    const desktopTray = Math.round(Math.max(168, Math.min(315, H * .40)));
+    const wide = this.desktop && usable >= 1060 && H >= 565;
+    document.documentElement.classList.toggle('pc-wide', !!wide);
+    const desktopTray = Math.round(Math.max(168, Math.min(wide ? 340 : 315, H * (wide ? .345 : .40))));
     const ctlW = Math.round(Math.max(176, Math.min(290, usable * .22)));
     const fit = (usable - ctlW - 82 - 16 - 7 * 6) / 6;
     const compact = H <= 540 || fit < 100;
@@ -123,6 +145,20 @@ class App {
     // a fight does not go on behind the hint
     if (rotate && this.battle && !this.paused) this.pause();
     if (this.battle) requestAnimationFrame(() => this.battle && this.battle.layout());
+  }
+
+  syncDisplay(settings) {
+    const windowed = !settings || settings.mode === 'windowed';
+    this.windowBar.hidden = !windowed;
+    document.documentElement.classList.toggle('pc-windowed', windowed);
+    if (this.layers) this.onResize();
+  }
+
+  keyLabel(action) { return bindingLabel(this.keys[action], this.layoutKeys); }
+  setBindings(bindings) {
+    this.settings.bindings = this.keys = bindings;
+    this.saveSettings();
+    this.battle?.refreshBindings();
   }
 
   // Shown on the title screen, so a player on the first online launch knows when the game will
@@ -236,6 +272,11 @@ class App {
     this.settings.lang = id;
     this.saveSettings();
     setLang(id);
+    if (this.windowBar) for (const [i, label] of [t('Minimize'), t('Maximize or restore'), t('Close window')].entries()) {
+      const button = this.windowBar.querySelectorAll('button')[i];
+      button.title = label;
+      button.setAttribute('aria-label', label);
+    }
     this.preloadFonts();
     const settingsOpen = this.settingsOpen;
     const pauseOpen = this.pauseOpen;
@@ -554,8 +595,21 @@ class App {
         h('h2', {}, cardName(def.id) + (inst.up ? '+' : '')),
         h('p', { html: cardTooltip(inst) }),
         status ? h('p', { class: chk.ok ? 'good' : 'bad' }, status) : null,
-        h('p', { class: 'dim small' }, t('Tap: play · Swipe down: Churn · Swipe up: Reserve')),
+        chk ? h('p', { class: 'dim small' }, this.desktop ? t('Click to play. Right-click for card actions.') : t('Tap: play · Swipe down: Churn · Swipe up: Reserve')) : null,
         btn(t('Close'), () => close(), 'primary'))), { dismiss: true });
+  }
+
+  bindCardInspection(node, card) {
+    if (!this.desktop) return;
+    node.tabIndex = 0;
+    node.setAttribute('role', 'button');
+    node.title = t('Right-click to inspect');
+    node.addEventListener('contextmenu', (event) => { event.preventDefault(); this.cardDetail(card); });
+    node.addEventListener('keydown', (event) => {
+      if (event.repeat || event.target !== node) return;
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); node.click(); }
+      else if (event.shiftKey && event.code === 'F10') { event.preventDefault(); this.cardDetail(card); }
+    });
   }
 
   viewDeck() {
@@ -566,6 +620,7 @@ class App {
     for (const c of cards) {
       const el = cardEl(c, { static: true });
       el.addEventListener('click', () => this.cardDetail(c));
+      this.bindCardInspection(el, c);
       grid.append(el);
     }
     const counts = ['basic', 'arte', 'support'].map((k) => `${categoryPlural(k)} ${run.categoryCount(k)}`).join(' · ');
@@ -585,6 +640,8 @@ class App {
       for (const c of cards) {
         const can = filter(c);
         const el = cardEl(c, { static: true });
+        this.bindCardInspection(el, c);
+        if (!can) el.setAttribute('aria-disabled', 'true');
         if (!can) el.classList.add('disabled');
         el.addEventListener('click', () => {
           if (!can) return;
@@ -659,6 +716,8 @@ class App {
       toggle('hints', t('Tutorial hints')),
       toggle('relaxed', t('Assist: relaxed enemy speed (−25% enemy ATB; Flow rules unchanged)')),
       toggle('tactical', t('Tactical timing: enemies slow to 25% while you choose your next command in a combo'), () => { if (this.battle) this.battle.combat.tactical = !!s.tactical; }),
+      h('div', { class: 'row-btns' }, btn(t('Keyboard controls'), () => openControls(this), 'small'),
+        this.desktop ? btn(t('Display'), () => openDisplay(this), 'small') : null),
       fileInput,
       canTransfer ? h('div', { class: 'row-btns' },
         btn(t('Export save'), () => this.exportSave(), 'small'),
@@ -681,7 +740,7 @@ class App {
   openMuseum() { museumModal(this); }
 
   howToPlay() {
-    const sec = (key, title, body) => { const [tl, bd] = block('howto', key, [title, body]); return h('div', { class: 'htp-sec' }, h('h3', {}, tl), h('div', { html: bd })); };
+    const sec = (key, title, body) => { const [tl, bd] = block('howto', key, [title, body]); return h('div', { class: 'htp-sec' }, h('h3', {}, tl), h('div', { html: this.inputInstructions(key, bd) })); };
     const close = this.modal(h('div', { class: 'panel wide htp' },
       h('h2', {}, t('How to Relay')),
       sec('hand', 'The hand', 'Your three heroes — <b>Hessa</b> (Vanguard), <b>Corvin</b> (Channeler) and <b>Pin</b> (Striker) — share one deck and one hand of <b>six cards</b>. The hand stays as it is: only the card you play (or Churn) is replaced, from the top of the deck. <b>NEXT CARD</b>, beside the hand, is the card you will draw next. Enemies act in real time: their ATB bar fills and they execute the intent shown in their bubble. Two enemies never act in the same moment.'),
@@ -697,11 +756,23 @@ class App {
       sec('interference', 'Interference', 'Enemies Lock cards (3s), Scramble ranks/suits, jam slots, snare Churn, latch your Reserve and steal Flow. Every effect shows its source and timer and always expires.'),
       h('div', { class: 'htp-sec htp-tips' }, h('h3', {}, t('All tutorial tips')),
         h('p', { class: 'dim' }, t('The tips appear once each, when they become useful in a battle. Settings → Replay tutorial hints shows them again.')),
-        ...LESSONS.map((L) => { const [tl, bd] = block('lessons', L.key, [L.title, L.body]); return h('details', { class: 'htp-tip' }, h('summary', {}, tl), h('div', { html: bd })); })),
+        ...LESSONS.map((L) => { const [tl, bd] = block('lessons', L.key, [L.title, L.body]); return h('details', { class: 'htp-tip' }, h('summary', {}, tl), h('div', { html: this.inputInstructions(L.key, bd) })); })),
       sec('ex', 'EX Combos', 'EX recipes add an effect when you play their sequence. All recipes work from the first run. The strip below the battlefield groups recipes that resolve together. Open <b>EX details</b> to see their effects, and visit the Museum’s <b>Combo Journal</b> to review what you have discovered.'),
       sec('starters', 'Starting relics', 'Choose one available relic at the start of a run. A different relic replaces the default badge and helps you try a new strategy. See <b>Starters</b> in the Museum for requirements and progress.'),
-      sec('keyboard', 'Keyboard', '<b>Q / W / E</b> choose Hessa / Corvin / Pin (during a combo: Relay to them; for Braced: the hero to protect) · <b>1–6</b> play · <b>Shift+1–6</b> Churn · <b>Alt+1–6</b> Reserve · <b>7/8</b> play Reserve · <b>Backspace</b> take back the last waiting card · <b>Space</b> Finish / Cash Out when no control has focus · <b>F</b> +Flow · <b>G</b> +Guard · <b>T</b> cycle target · <b>Tab</b> move focus · <b>Esc</b> pause'),
+      h('div', { class: 'htp-sec' }, h('h3', {}, t('Keyboard controls')),
+        h('p', {}, t('Hero selection: {heroes}. Play Reserve: {reserve}. Finish / Cash Out: {finish}. Pause: {pause}.', { heroes: ['heroV','heroC','heroS'].map((key) => this.keyLabel(key)).join(' / '), reserve: [1,2,3,4].map((n) => this.keyLabel(`reserve${n}`)).join(' / '), finish: this.keyLabel('finish'), pause: this.keyLabel('pause') })),
+        btn(t('Keyboard controls'), () => openControls(this), 'small')),
       h('div', { class: 'row-btns end' }, btn(t('Close'), () => close(), 'primary'))), { dismiss: true });
+  }
+
+  inputInstructions(key, text) {
+    if (!this.desktop) return text;
+    if (key === 'target') return t('Click an enemy or the target button to switch. Right-click an enemy to inspect its intent and forecast damage. Red hero markers indicate incoming hits.');
+    if (key === 'churn') return t('Right-click a hand card or open its ⋯ menu. Churn replaces it with the next card. It costs a charge and may advance enemy ATB. If you cannot start a combo, Churn is free. The prepared replacement can earn +1 Momentum. The same menu stores or inspects the card.');
+    if (key === 'reserve') return t('Right-click a hand card and choose Reserve. Click a stored card or use {keys}. Your starting capacity is two and can expand to four.', { keys: [1,2,3,4].map((i) => this.keyLabel(`reserve${i}`)).join(' / ') });
+    if (key === 'glitch') return t('Glitch cards are unplayable. Right-click one and choose Churn to delete it for free.');
+    return text.replace(/\bTapping\b/g, 'Clicking').replace(/\b(Tap|tap)\b/g, (_, word) => word === 'Tap' ? 'Click' : 'click')
+      .replace(/\bHold an enemy\b/gu, 'Right-click an enemy').replace(/Коснитесь|коснитесь/gu, (word) => word[0] === 'К' ? 'Нажмите' : 'нажмите');
   }
 }
 

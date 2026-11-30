@@ -7,6 +7,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { KEY_GROUPS } from '../src/ui/bindings.js';
+import { commandNames } from '../src/ui/pcSettings.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STR = String.raw`'((?:[^'\\]|\\.)*)'`;
@@ -21,7 +23,7 @@ function files(dir) {
 }
 
 export function collectKeys() {
-  const keys = new Set();
+  const keys = new Set([...Object.keys(KEY_GROUPS), ...Object.values(commandNames)]);
   const add = (k) => { k = unescape(k); if (k.startsWith('$')) k = k.slice(1); if (k) keys.add(k); };
   const literals = (line) => [...line.matchAll(new RegExp(STR, 'g'))].map((m) => m[1]);
   for (const f of [...files(path.join(ROOT, 'src')), path.join(ROOT, 'src/i18n/index.js')]) {

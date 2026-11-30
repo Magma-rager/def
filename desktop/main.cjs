@@ -1,6 +1,7 @@
-const { app, BrowserWindow, dialog, ipcMain, protocol, session } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, powerMonitor, protocol, screen, session } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { normalizeDisplay, windowedBounds } = require('./display.cjs');
 
 const GAME_URL = 'signalbreak://game/index.html';
 const MAX_SAVE_BYTES = 2 * 1024 * 1024;
@@ -42,7 +43,7 @@ async function start() {
   storage.setPermissionCheckHandler(() => false);
 
   const window = new BrowserWindow({
-    title: 'SIGNAL//BREAK', width: 1200, height: 820, minWidth: 760, minHeight: 475,
+    title: 'SIGNAL//BREAK', width: 1200, height: 820, minWidth: 640, minHeight: 400, frame: false,
     backgroundColor: '#1c1018', autoHideMenuBar: true,
     icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
@@ -60,12 +61,63 @@ async function start() {
   let closePrompt = false;
   const fromGame = (event) => event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame &&
     event.senderFrame.url === GAME_URL;
+  const displayFile = path.join(app.getPath('userData'), 'display.json');
+  let display = normalizeDisplay();
+  try { display = normalizeDisplay(JSON.parse(await fs.readFile(displayFile, 'utf8'))); } catch { /* defaults */ }
+  let sleeping = false;
+  let transitioning = false;
+  const active = () => !sleeping && !transitioning && !window.isMinimized() && window.isFocused();
+  const lifecycle = () => {
+    if (usable && !window.isDestroyed()) window.webContents.send('signalbreak:active', active());
+  };
+  function applyDisplay() {
+    const monitor = screen.getDisplayMatching(window.getBounds());
+    if (window.isFullScreen() && display.mode !== 'fullscreen') window.setFullScreen(false);
+    if (window.isMaximized()) window.unmaximize();
+    window.setResizable(display.mode === 'windowed');
+    window.setMinimumSize(display.mode === 'windowed' ? Math.min(640, monitor.workArea.width) : 1,
+      display.mode === 'windowed' ? Math.min(400, monitor.workArea.height) : 1);
+    if (display.mode === 'fullscreen') window.setFullScreen(true);
+    else window.setBounds(display.mode === 'borderless' ? monitor.bounds : windowedBounds(display, monitor.workArea));
+    window.webContents.setZoomFactor(display.scale);
+  }
+  applyDisplay();
+  for (const event of ['blur', 'focus', 'minimize', 'restore', 'hide', 'show', 'enter-full-screen', 'leave-full-screen']) window.on(event, lifecycle);
+  powerMonitor.on('suspend', () => { sleeping = true; lifecycle(); });
+  powerMonitor.on('resume', () => { sleeping = false; lifecycle(); });
+  screen.on('display-removed', () => { if (!window.isDestroyed()) applyDisplay(); });
+  ipcMain.handle('signalbreak:get-display', (event) => fromGame(event) ? display : null);
+  ipcMain.handle('signalbreak:set-display', async (event, input) => {
+    if (!fromGame(event) || transitioning) return { ok: false };
+    transitioning = true;
+    lifecycle();
+    const previous = display;
+    const temporary = `${displayFile}.tmp`;
+    try {
+      const next = normalizeDisplay(input);
+      await fs.writeFile(temporary, JSON.stringify(next), { flush: true });
+      display = next;
+      applyDisplay();
+      await fs.rename(temporary, displayFile);
+      return { ok: true, settings: display };
+    } catch {
+      display = previous;
+      applyDisplay();
+      return { ok: false };
+    } finally { transitioning = false; lifecycle(); }
+  });
+  ipcMain.on('signalbreak:window-action', (event, action) => {
+    if (!fromGame(event)) return;
+    if (action === 'minimize') window.minimize();
+    if (action === 'maximize' && display.mode === 'windowed') window.isMaximized() ? window.unmaximize() : window.maximize();
+    if (action === 'close') window.close();
+  });
   function finishClose() {
     storage.flushStorageData();
     closing = true;
     app.quit();
   }
-  ipcMain.on('signalbreak:ready', (event) => { if (fromGame(event)) usable = true; });
+  ipcMain.on('signalbreak:ready', (event) => { if (fromGame(event)) { usable = true; lifecycle(); } });
   ipcMain.on('signalbreak:quit', (event) => { if (fromGame(event)) finishClose(); });
   window.webContents.on('render-process-gone', () => { usable = false; });
   window.on('unresponsive', () => { usable = false; });
