@@ -1,6 +1,6 @@
 # Private PC candidate production
 
-Build from a committed, clean checkout on the development branch. Use Node 24.22.3 and the two npm lockfiles. The Windows workflow extracts the actual candidate, checks executable metadata and complete font notices, compares two builds and runs a native offline campaign before attaching verification and publication packages. Store packages and media can be reviewed independently before any storefront approval.
+Build from a committed, clean checkout on the development branch. Use Node 24.22.3, the two npm lockfiles and the same UTC timezone as the CI runner when reproducing archive checksums. The Windows workflow extracts the actual candidate, checks executable metadata and complete font notices, compares two builds and runs a native offline campaign before attaching verification and publication packages. Store packages and media can be reviewed independently before any storefront approval.
 
 ```sh
 npm ci

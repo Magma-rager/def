@@ -1,6 +1,6 @@
 # Windows system requirements
 
-The package targets Windows x64 and bundles Electron 45.5.0. It does not require a separately installed runtime or an internet connection for ordinary gameplay. It has no ARM64 build and does not advertise Steam Deck, controller or macOS support. The oldest funded test target for a public launch should be determined from actual hardware tests.
+The package targets Windows x64 and bundles Electron 45.5.0. It does not require a separately installed runtime or an internet connection for ordinary gameplay. It has no ARM64 build and does not advertise Steam Deck, controller or macOS support. The minimum supported hardware remains provisional pending tests on representative consumer systems.
 
 | | Provisional minimum | Provisional recommended |
 | --- | --- | --- |
