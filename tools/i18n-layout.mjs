@@ -173,23 +173,15 @@ for (const [W, H] of VIEWPORTS) {
     await route((opts) => { const r = window.__sb.run; r.d.pending = { type: 'mutation', options: opts }; window.__sb.route(); }, mutIds.slice(i, i + 3));
     await check(`mutation-${mutIds[i]}`, i === 0);
   }
-  // boss preparation: every boss, every adaptation, every evidence line
-  const bossPlan = await ev(async () => {
-    const { BOSSES } = await import('/src/data/enemies.js');
-    const { ADAPTATIONS } = await import('/src/data/adaptations.js');
-    const bosses = Object.values(BOSSES).flat();
-    const arch = Object.keys(ADAPTATIONS);
-    return Array.from({ length: Math.max(bosses.length, arch.length) }, (_, i) => [bosses[i % bosses.length], arch[i % arch.length]]);
-  });
-  for (const [bossId, arch] of bossPlan) {
-    await route(async ([bid, a]) => {
-      const { ADAPTATIONS } = await import('/src/data/adaptations.js');
+  // Every boss preparation screen uses the same three deliberate plans.
+  const bosses = await ev(async () => Object.values((await import('/src/data/enemies.js')).BOSSES).flat());
+  for (const bossId of bosses) {
+    await route((bid) => {
       const r = window.__sb.run;
-      const ev = [{ k: '{a} of {b} combos ran 5+ cards', p: { a: 12, b: 40 } }, { k: '{a}% of suited cards played were {s}', p: { a: 74, s: 'A' } }, { k: '{a} interference-payoff cards played', p: { a: 14 } }];
-      r.d.pending = { type: 'bossprep', nodeId: r.d.map.nodes[0].id, bossId: bid, profile: ev.map((e, i) => ({ arch: a, score: 3 - i, evidence: e })), arch: a, adaptation: { ...ADAPTATIONS[a] }, volatileId: 'wildcard', choice: null, introShown: true };
+      r.d.pending = { type: 'bossprep', nodeId: r.d.map.nodes[0].id, bossId: bid, introShown: true };
       window.__sb.route();
-    }, [bossId, arch]);
-    await check(`bossprep-${bossId}-${arch}`, bossId === 'clockwork_regent');
+    }, bossId);
+    await check(`bossprep-${bossId}`, bossId === 'clockwork_regent');
   }
   // every event: choices, then every outcome
   const events = await ev(async () => (await import('/src/data/events.js')).EVENTS.map((e) => [e.id, e.choices.length]));
@@ -234,10 +226,9 @@ for (const [W, H] of VIEWPORTS) {
   });
   await check('credits-full', true);
 
-  // ── battle: boss with adaptation, every tutorial card, banners, pause menu ──
+  // ── battle: boss, every tutorial card, banners, pause menu ──
   await route(async () => {
     const app = window.__sb;
-    const { ADAPTATIONS } = await import('/src/data/adaptations.js');
     const r = app.run;
     r.d.deck = []; r.d.nextUid = 1;
     for (const id of ['scrapline', 'hotwire', 'salvage', 'rivet_jab', 'hidden_ace', 'pocket_gauge', 'rethread', 'first_rung', 'gear_swap', 'dead_drop', 'relay_baton', 'shuffle_step', 'scrapfall', 'last_word', 'final_notice', 'grand_relay', 'hold_the_line']) r.addCard({ id });
@@ -248,7 +239,7 @@ for (const [W, H] of VIEWPORTS) {
     if (!r.d.relics.includes('spare_pockets')) r.d.relics.push('spare_pockets');
     if (!r.d.mutations.includes('deep_pockets')) r.d.mutations.push('deep_pockets');
     const boss = r.d.map.nodes.find((n) => n.type === 'boss');
-    r.d.pending = { type: 'battle', kind: 'boss', nodeId: boss.id, bossId: r.d.bosses[1], arch: 'interference', adaptation: { ...ADAPTATIONS.interference }, prep: {}, profile: [] };
+    r.d.pending = { type: 'battle', kind: 'boss', nodeId: boss.id, bossId: r.d.bosses[1], prep: {} };
     app.meta.tut = {};
     app.route();
   });

@@ -27,7 +27,7 @@ await shot('event', () => { const a = window.__sb, r = a.run; r.d.pending = { ty
 await shot('rest', () => { const a = window.__sb, r = a.run; r.d.pending = { type: 'rest', nodeId: 'x', done: false }; a.route(); });
 await shot('surgery', () => { const a = window.__sb, r = a.run; r.d.pending = { type: 'surgery', nodeId: 'x', ops: 0, grafts: ['spark', 'echoing', 'cached'] }; a.route(); });
 await shot('treasure', () => { const a = window.__sb, r = a.run; r.d.pending = { type: 'treasure', nodeId: 'x', relics: r.randomRelics(r.rng('t'), 2), taken: false, scrap: 20 }; a.route(); });
-await shot('bossprep', () => { const a = window.__sb, r = a.run; r.d.stats.combos = 30; r.d.stats.cashouts = 15; r.d.stats.battles = 6; r.d.pending = { type: 'bossprep', nodeId: 'n1_boss', bossId: 'clockwork_regent', introShown: true, ...r.bossAnalysis() }; a.route(); });
+await shot('bossprep', () => { const a = window.__sb, r = a.run; r.d.stats.combos = 30; r.d.stats.cashouts = 15; r.d.stats.battles = 6; r.d.pending = { type: 'bossprep', nodeId: 'n1_boss', bossId: 'clockwork_regent', introShown: true }; a.route(); });
 await shot('mutation', () => { const a = window.__sb, r = a.run; r.d.pending = { type: 'mutation', options: ['relay_resonance', 'grinder', 'quick_exit'], taken: null }; a.route(); });
 await shot('deck', () => { window.__sb.viewDeck(); });
 await shot('select', () => { window.__sb.closeAllModals(); window.__sb.selectCard({ title: 'Upgrade a card', filter: (i) => !i.up, preview: true }); });

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Combat, RULES } from '../src/engine/combat.js';
-import { Run, VOLATILE_OUTCOMES } from '../src/engine/run.js';
+import { Run } from '../src/engine/run.js';
 import { STARTER_DECK } from '../src/data/cards.js';
 import { defaultMeta } from '../src/engine/save.js';
 import { canStartWith, settleRun } from '../src/engine/progression.js';
@@ -49,39 +49,30 @@ test('No automatic Relay: a basic attack is performed by the combo\'s hero, whoe
   assert.ok(c.momentum >= m0 + 1);
 });
 
-test('Interference: Churn snare, Reserve latch, Flow drain and Glitch cards all resolve and expire', () => {
+test('Scramble flips suits, preserving ranks, the Reserve and Churn charges', () => {
   const c = mk();
   const e = c.enemies[0];
+  const uids = c.hand.filter((u) => ['basic', 'arte'].includes(c.categoryOf(u)));
+  c.stash(uids.pop());
+  const ranks = uids.map((u) => c.effRank(u));
+  const suits = uids.map((u) => c.effVariant(u));
+  const reserve = c.reserve.slice();
   const ch = c.churn.charges;
-  c.snareChurn(e, 4, 1);
-  assert.equal(c.churn.charges, ch - 1);
-  assert.equal(c.churnCard(c.hand[0]).ok, false, 'Churn jammed');
-  for (let i = 0; i < 90; i++) c.update(0.05);
-  assert.ok(c.churnCard(c.hand.find(Boolean)).ok, 'snare expired');
-  // latch: steals a stored card, or seals an empty Reserve
-  const u = c.hand.find(Boolean);
-  c.stash(u);
-  c.latchReserve(e);
-  assert.equal(c.nextCard(),u,'the ejected Reserve card is the next draw');
-  c.latchReserve(e);
-  assert.equal(c.stash(c.hand.find(Boolean)).ok, false, 'sealed');
-  for (let i = 0; i < 110; i++) c.update(0.05);
-  assert.ok(c.stash(c.hand.find(Boolean)).ok, 'seal expired');
-  // drain
-  c.reserve.length && c.playCard(c.reserve[0]);
-  if (c.phase !== 'ACTIVE') c.playCard(legal(c, 'basic'));
-  const d0 = c.combo.deadline;
-  c.drainFlow(e, 1);
-  assert.ok(c.combo.deadline <= d0 - 1 + 1e-9);
+  c.scrambleCards(e, 6);
+  assert.deepEqual(uids.map((u) => c.effRank(u)), ranks);
+  assert.deepEqual(uids.map((u) => c.effVariant(u)), suits.map((v) => v === 'EX' ? 'EX' : v === 'A' ? 'B' : 'A'));
+  assert.deepEqual(c.reserve, reserve);
+  assert.equal(c.churn.charges, ch);
+  for (let i = 0; i < 104; i++) c.update(0.05);
+  assert.deepEqual(uids.map((u) => c.effVariant(u)), suits);
   assert.deepEqual(c.verifyZones(), { ok: true });
 });
 
 test('Glitch cards: unplayable, Churned for free, removed from the game', () => {
   const c = mk(['scrapline', 'hotwire', 'salvage', 'rethread', 'scrapfall', 'first_rung'], ['the_corruptor']);
   c.addGlitch(c.enemies[0], 3);
+  assert.ok(c.churnCard(c.hand.find(Boolean)).ok, 'the next draw comes from the contaminated deck');
   const charges = c.churn.charges;
-  for (let i = 0; i < 40; i++) c.update(0.05);
-  for (let k = 0; k < 6; k++) { c.hand.forEach((u, i) => { if (u && c.categoryOf(u) !== 'junk') c.tuck(i); }); c.refill(); }
   const g = c.hand.find((u) => u && c.categoryOf(u) === 'junk');
   assert.ok(g, 'a Glitch reached the hand');
   assert.equal(c.check(g).ok, false);
@@ -100,18 +91,18 @@ test('Guard caps: party Guard stops at 80, enemy Guard at max(30, 50% HP)', () =
   assert.equal(e.guard, Math.max(30, Math.round(e.maxHp * 0.5)));
 });
 
-test('Boss preparation: Volatile applies its fixed outcome and logs the decision', () => {
+test('boss preparation refuses Volatile and keeps the chosen deliberate plan', () => {
   const run = Run.create({ seed: 31 });
   run.d.pending = null;
   const boss = run.d.map.nodes.find((n) => n.type === 'boss');
   run.d.position = run.d.map.nodes.find((n) => n.edges.includes(boss.id)).id;
   run.enterNode(boss.id);
-  const vid = run.d.pending.volatileId;
-  const v = VOLATILE_OUTCOMES.find((x) => x.id === vid);
-  run.chooseBossPrep('volatile');
+  assert.equal(run.chooseBossPrep('volatile'), null);
+  assert.equal(run.d.pending.type, 'bossprep');
+  assert.ok(run.chooseBossPrep('prepared', 'scout'));
   const setup = run.battleSetup();
-  for (const [k, val] of Object.entries(v.prep)) assert.deepEqual(setup.prep[k], val, k);
-  assert.equal(run.d.bossDecisions[0].prep, 'volatile');
+  assert.deepEqual(setup.prep, { bossDelay: 4, bossExposed: 6 });
+  assert.equal(run.d.bossDecisions[0].planId, 'scout');
 });
 
 test('Rest, surgery and cache nodes change persistent run state', () => {

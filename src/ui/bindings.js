@@ -5,7 +5,7 @@ export const KEY_GROUPS = {
   'Store hand card': hand('store', 'Alt+'),
   'Play Reserve card': ['Digit7', 'Digit8', 'Digit9', 'Digit0'].map((key, i) => [`reserve${i + 1}`, key]),
   'Choose hero / Relay': [['heroV', 'KeyQ'], ['heroC', 'KeyW'], ['heroS', 'KeyE']],
-  'Combat shortcuts': [['target', 'KeyT'], ['targetPrevious', 'Shift+KeyT'], ['enemyInfo', 'KeyI'], ['cardInfo', 'KeyX'],
+  'Combat shortcuts': [['target', 'KeyT'], ['targetPrevious', 'Shift+KeyT'], ['enemyInfo', 'KeyI'],
     ['finish', 'Space'], ['flow', 'KeyF'], ['guard', 'KeyG'], ['takeBack', 'Backspace'], ['pause', 'KeyP']],
 };
 export const DEFAULT_BINDINGS = Object.freeze(Object.fromEntries(Object.values(KEY_GROUPS).flat()));

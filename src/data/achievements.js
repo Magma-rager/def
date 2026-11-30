@@ -20,7 +20,7 @@ export const ACHIEVEMENTS = [
   achievement('relay_pair', 'combat', 'Pass the Baton', 'Finish a Perfect with two heroes who each landed an attack.', 'relayPair', 1),
   achievement('relay_trio', 'combat', 'Three in Concert', 'Finish a Perfect with all three heroes landing an attack.', 'relayTrio', 1),
   achievement('rank_six', 'combat', 'Sixth Gear', 'Finish a Perfect on a rank-six arte.', 'rankSix', 1),
-  achievement('adapt_break', 'combat', 'Break the Counter', 'Break a boss adaptation in a completed encounter.', 'adaptBreak', 1),
+  achievement('adapt_break', 'combat', 'Break the Bulwark', 'Break an enemy boss’s Guard with an attack in a completed encounter.', 'bossGuardBreak', 1),
   achievement('churn_payoff', 'combat', 'Make the Draw Count', 'Use an attack drawn by Churn in the same successful chain.', 'churnPayoff', 1),
   achievement('flow_finish', 'combat', 'Time Well Spent', 'Spend Momentum to extend Flow and finish that chain with a Perfect.', 'flowFinish', 1),
   achievement('momentum_burst', 'combat', 'Invest the Momentum', 'Spend eight Momentum on executed attacks in a single successful chain.', 'burst', 1),

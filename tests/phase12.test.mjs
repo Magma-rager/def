@@ -118,7 +118,7 @@ test('Signal Collapse gives the late Core pattern a response window before the n
   assert.equal(e.intent.dmg,c.edmg(e,11));
   c.enemyAct(e);
   assert.equal(e.intent.key,'tempo');
-  assert.equal(ENEMIES.signalbreak_core.ai({...e,actCount:4},c),'beam');
+  assert.equal(ENEMIES.signalbreak_core.ai({...e,actCount:3},c),'beam');
 });
 
 test('Mirror Array previews Reflection using the same dynamic damage as the next contact', () => {

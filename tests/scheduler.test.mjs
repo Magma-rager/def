@@ -307,14 +307,14 @@ test('a cancelled Relay grants nothing; a Relay is refused to a recovering or al
   assert.deepEqual(c.relayCheck('S').text.k, '{hero} recovering {s}s');
 });
 
-test('Relay rewards and Relay content: Relay Jammer, Echoing graft, Mirror Wire, Hand Off, Chorus Break, Grand Relay, Relay Baton', () => {
+test('Relay rewards and Relay content: Echoing graft, Mirror Wire, Hand Off, Chorus Break, Grand Relay, Relay Baton', () => {
   // Relay Jammer: no Momentum, the Relay still works
   const j = fixed(['scrapline', 'rivet_jab'], ['scrapline_b'], { enemies: ['scrap_tyrant'], opts: { adaptation: { id: 'relay_jam', need: 2 } } });
   j.enemies[0].tier = 'boss';
   j.commit(slot(j, 0));
   j.selectHero('C');
   settle(j);
-  assert.deepEqual([j.combo.relays, j.momentum], [1, 1], 'Relay executed, no Relay Momentum');
+  assert.deepEqual([j.combo.relays, j.momentum], [1, 2], 'Relay Momentum is never disabled by legacy adaptation options');
   // Echoing: the incoming first card Echoes itself at 30%
   const e = fixed(['scrapline', { id: 'piston_strike', graft: 'echoing' }], ['scrapline_b']);
   e.commit(slot(e, 0));
@@ -470,22 +470,17 @@ test('enemy ATB fills while commands execute and while heroes recover, waits in 
 });
 
 // ── endings with pending commands ──
-test('the third Stumble cancels unstarted chain commands, lets the executing one finish, and judges executed cards', () => {
-  const c = fixed(['scrapline', 'rivet_jab', 'scrapline_b', 'piston_strike'], ['piston_strike_b'], { momentum: 3 });
-  c.selectHero('V');
+test('illegal taps cannot cancel queued attacks or change their resolved result', () => {
+  const c = fixed(['scrapline', 'rivet_jab', 'piston_strike', 'scrapfall'], ['scrapline_b']);
   c.commit(slot(c, 0));
-  settle(c);
-  c.commit(slot(c, 3)); // Strong executing
-  const q = c.commit(slot(c, 1)); // rank 2 after projected 3: refused (stumble 1)
-  assert.equal(q.ok, false);
+  c.commit(slot(c, 1));
   c.commit(slot(c, 2));
-  c.commit(slot(c, 2));
-  assert.ok(c.combo, 'the chain waits for the executing Strong');
-  assert.equal(c.combo.pendingEnd, 'forced');
+  const before = c.queue.slice();
+  for (let attempted = 0; attempted < 3; attempted++) assert.equal(c.commit(slot(c, 3)).ok, false);
+  assert.deepEqual(c.queue, before);
   settle(c);
-  assert.equal(c.combo, null);
-  assert.deepEqual([c.history[0].type, c.history[0].len], ['forced', 2], 'the started Strong counted; nothing else');
-  assert.deepEqual(c.verifyZones(), { ok: true });
+  assert.equal(c.stats.basics, 3);
+  assert.equal(c.stats.cancelled, 0);
 });
 
 test('a queued FINISH or CASH OUT resolves after the commands ahead of it; nothing automatic overrides a queued Relay', () => {
@@ -529,25 +524,25 @@ test('Lock and Scramble never touch committed cards; a queued card keeps the ran
   assert.equal(c.combo.cards.at(-1).rank, rank, 'executed with its committed rank');
 });
 
-test('an enemy raising the chain rank makes a queued card illegal: it is returned at once, never executed', () => {
-  // regression: found by the full-run simulation (an illegal queued command between two steps)
+test('The Corruptor changes suits of uncommitted cards without mutating queued attacks', () => {
   const c = fixed(['scrapline', 'rivet_jab'], ['scrapline_b'], { enemies: ['the_corruptor'] });
   c.selectHero('V');
   c.commit(slot(c, 0));
-  const q = c.commit(slot(c, 1)); // Medium 2 waits
-  advance(c, 0.3); // Weak resolved: rank 1
-  const core = c.enemies[0];
-  core.intent = { key: 'bleed', kind: 'scramble', name: 'Context Bleed', dmg: 0, target: null };
-  c.enemyAct(core); // raises the chain's rank to 2 (The Corruptor's Context Bleed)
-  assert.equal(c.combo.rank, 2);
-  assert.deepEqual(c.verifyZones(), { ok: true }, 'no illegal command is left waiting');
-  assert.equal(c.hand[1], q.cmd.uid, 'returned to its slot');
+  const q = c.commit(slot(c, 1));
+  advance(c, 0.3);
+  const boss = c.enemies[0];
+  boss.intent = { key: 'bleed', kind: 'scramble', name: 'Signal Bleed', dmg: 0, target: null };
+  c.enemyAct(boss);
+  assert.equal(c.combo.rank, 1);
+  assert.equal(c.queue[0], q.cmd);
+  assert.equal(c.queue[0].rank, 2);
+  assert.equal(c.isScrambled(q.cmd.uid), false);
   settle(c);
-  assert.equal(c.stats.basics, 1);
-  assert.ok(c.stats.cancelled >= 1);
+  assert.equal(c.stats.basics, 2);
+  assert.deepEqual(c.verifyZones(), { ok: true });
 });
 
-test('Reserve: a committed Reserve card keeps its place; Reserve latch steals only stored cards; jams skip held slots', () => {
+test('Reserve: a committed Reserve card keeps its place through Scramble and returns when cancelled', () => {
   const c = fixed(['scrapline', 'rivet_jab', 'scrapline_b', 'piston_strike_b', 'cold_start', 'junk_toss'], ['fault_finder', 'pocket_gauge'], { enemies: ['latch_wisp'] });
   c.stash(slot(c, 1));
   c.stash(slot(c, 2));
@@ -557,12 +552,10 @@ test('Reserve: a committed Reserve card keeps its place; Reserve latch steals on
   const q = c.commit(fromRes); // Medium from Reserve waits
   assert.ok(q.ok);
   assert.equal(c.canStash(slot(c, 3)), false, 'its Reserve place is kept');
-  c.latchReserve(c.enemies[0]);
-  assert.equal(c.reserve.length, 0, 'the stored card was taken, not the queued one');
+  c.scrambleCards(c.enemies[0], 6);
+  assert.equal(c.reserve.length, 1, 'Scramble leaves the other stored card in place');
   c.cancel(q.cmd);
   assert.ok(c.reserve.includes(fromRes), 'cancelled: back to Reserve');
-  for (let i = 0; i < 6; i++) c.jamSlot(c.enemies[0], 4);
-  assert.ok(!Object.keys(c.jams).map(Number).includes(0), 'the held slot is never jammed');
   assert.deepEqual(c.verifyZones(), { ok: true });
 });
 

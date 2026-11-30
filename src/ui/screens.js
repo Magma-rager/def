@@ -11,16 +11,16 @@ import { EVENT_MAP } from '../data/events.js';
 import { MUTATIONS } from '../data/mutations.js';
 import { TRAITS, NODE_TYPES } from '../data/traits.js';
 import { SCENES, SPEAKERS, DEFEAT_LINES } from '../data/story.js';
-import { PREPARED_PLANS, VOLATILE_OUTCOMES, MAP_DEPTHS } from '../engine/run.js';
+import { PREPARED_PLANS, MAP_DEPTHS } from '../engine/run.js';
 import { drawIcon, ICON_PATHS } from '../render/icons.js';
 import { starterOptions } from '../engine/progression.js';
 import { runProgressView, starterRow } from './progressionView.js';
 import { VERSION } from '../version.js';
 import {
   t, msg, list, LANGS, lang, cardName, relicName, relicText, mutName, mutText, tagName, archName,
-  adaptName, adaptDesc, adaptBreak, traitName, traitText, nodeName, enemyName, enemyLore, eventTitle, eventText,
+  adaptName, traitName, traitText, nodeName, enemyName, enemyLore, eventTitle, eventText,
   choiceLabel, choiceHint, eventResult, speakerName, speakerTitle, defeatLines as defeatLinesFor, planName, planText,
-  volName, volText, themeName, graftName, graftText,
+  volName, themeName, graftName, graftText,
 } from '../i18n/index.js';
 
 function iconSvg(name, cls = '') {
@@ -42,6 +42,32 @@ export function offlineLabel(state) {
   return state === 'ready' ? t('Available offline') : state === 'caching' ? t('Saving for offline play…') : '';
 }
 
+const wordmark = () => h('div', { class: 'logo', 'aria-label': 'SIGNAL//BREAK' }, h('span', { class: 'logo-a' }, 'SIGNAL'), h('span', { class: 'logo-sl' }, '//'), h('span', { class: 'logo-b' }, 'BREAK'));
+
+export function startupBrand(app) {
+  const title = app.layers.screen.querySelector('.title');
+  title.inert = true;
+  const skip = btn(t('Skip intro'), close, 'startup-skip');
+  const plate = h('div', { class: 'startup-brand', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'SIGNAL//BREAK' },
+    h('div', { class: 'startup-plate' }, h('div', { class: 'startup-carrier', 'aria-hidden': 'true' }),
+      h('div', { class: 'startup-mark', html: iconSvg('scramble') }), wordmark()), skip);
+  let frame = requestAnimationFrame(() => { app.audio.unlock(); app.audio.sfx('startup'); });
+  const timer = setTimeout(close, app.root.ownerDocument.documentElement.classList.contains('reduced-motion') ? 450 : 1180);
+  app.root.append(plate);
+  skip.focus({ preventScroll: true });
+  function close() {
+    cancelAnimationFrame(frame);
+    frame = null;
+    clearTimeout(timer);
+    plate.remove();
+    title.inert = false;
+    title.querySelector('.title-menu button')?.focus({ preventScroll: true });
+  }
+  plate.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); close(); }
+  });
+}
+
 export function titleScreen(app, root) {
   const canvas = h('canvas', { class: 'scene-canvas' });
   const has = app.hasSave();
@@ -61,11 +87,11 @@ export function titleScreen(app, root) {
   }));
   const el = h('div', { class: 'title screen' }, canvas, langs,
     h('div', { class: 'title-inner' },
-      h('div', { class: 'logo' }, h('span', { class: 'logo-a' }, 'SIGNAL'), h('span', { class: 'logo-sl' }, '//'), h('span', { class: 'logo-b' }, 'BREAK')),
-      h('div', { class: 'tagline' }, t('A Relay-driven card saga. Patched to version {v}. Probably.', { v: VERSION })),
+      wordmark(),
+      h('div', { class: 'tagline' }, t('A real-time party deckbuilder')),
       menu,
       h('div', { class: 'title-foot' }, t('Runs {runs} · Wins {wins} · Best combo {n} {n|card|cards}', { runs: m.totalRuns, wins: m.wins, n: m.bestCombo })),
-      h('div', { class: 'title-build' }, !BUILD ? t('Development build') : BUILD.commit ? t('Build {date} · {commit}', BUILD) : t('Build {date}', BUILD)),
+      h('div', { class: 'title-build' }, `v${VERSION} · `, !BUILD ? t('Development build') : BUILD.commit ? t('Build {date} · {commit}', BUILD) : t('Build {date}', BUILD)),
       h('div', { class: 'title-offline' }, offlineLabel(app.offline)),
       !app.storageHealthy() ? h('p', { class: 'title-storage', role: 'alert' }, t('Saved data could not be read. Existing records are protected.')) : null,
       h('button', { class: 'title-link', type: 'button', onclick: () => app.show(creditsScreen, () => app.toTitle()) }, t('Credits'))));
@@ -233,8 +259,9 @@ export function mapScreen(app, root) {
     const type = NODE_TYPES[n.type];
     const cur = run.d.position === n.id;
     const cls = ['map-node', `t-${n.type}`, avail.has(n.id) ? 'avail' : '', n.visited ? 'visited' : '', cur ? 'current' : ''].join(' ');
-    const b = h('button', { class: cls, type: 'button', 'data-node': n.id, style: { left: `${x * 100}%`, top: `${y * 100}%`, '--nc': type.color }, 'aria-label': `${nodeName(n.type)}${n.trait ? ' · ' + traitName(n.trait) : ''}` },
-      h('span', { class: 'mn-ico', html: iconSvg(type.icon) }), n.trait ? h('span', { class: 'mn-trait', style: { background: TRAITS[n.trait].color }, title: traitName(n.trait) }) : null);
+    const state = cur ? t('Current position') : n.visited ? t('Visited') : avail.has(n.id) ? t('Available route') : t('Not reachable from here');
+    const b = h('button', { class: cls, type: 'button', 'data-node': n.id, style: { left: `${x * 100}%`, top: `${y * 100}%`, '--nc': type.color }, 'aria-label': `${nodeName(n.type)} · ${state}${n.trait ? ' · ' + traitName(n.trait) : ''}`, 'aria-current': cur ? 'location' : null },
+      h('span', { class: 'mn-ico', html: iconSvg(type.icon) }), n.visited || cur ? h('span', { class: 'mn-state', 'aria-hidden': 'true' }, cur ? '●' : '✓') : null, n.trait ? h('span', { class: 'mn-trait', style: { background: TRAITS[n.trait].color }, title: traitName(n.trait) }) : null);
     b.addEventListener('click', () => select(n));
     nodeEls[n.id] = b;
     area.append(b);
@@ -253,7 +280,7 @@ export function mapScreen(app, root) {
         const ax = x1 * r.width, ay = y1 * r.height, bx = x2 * r.width, by = y2 * r.height;
         line.setAttribute('d', `M${ax},${ay} C${(ax + bx) / 2},${ay} ${(ax + bx) / 2},${by} ${bx},${by}`);
         const walked = pathSet.has(n.id) && pathSet.has(eid);
-        const open = (run.d.position === n.id && avail.has(eid)) || (!run.d.position && false);
+        const open = run.d.position === n.id && avail.has(eid);
       line.setAttribute('class', walked ? 'edge walked' : open ? 'edge open' : pathSet.has(n.id) ? 'edge old-fork' : 'edge');
         svg.append(line);
       }
@@ -281,7 +308,7 @@ export function mapScreen(app, root) {
       h('div', { class: 'mi-head' }, h('span', { class: 'mi-ico', style: { color: type.color }, html: iconSvg(type.icon) }), h('b', {}, nodeName(n.type)), n.trait ? h('span', { class: 'mi-trait', style: { color: TRAITS[n.trait].color } }, traitName(n.trait)) : null),
       h('div', { class: 'mi-desc' }, desc),
       n.trait ? h('div', { class: 'mi-tdesc' }, traitText(n.trait)) : null,
-      can ? btn(t('Travel'), () => { app.audio.sfx('map'); run.enterNode(n.id); app.save(); app.route(); }, 'primary') : h('div', { class: 'dim small' }, n.visited ? t('Visited') : t('Not reachable from here')));
+      can ? btn(t('Travel'), () => { app.audio.sfx('map'); run.enterNode(n.id); app.save(); app.route(); }, 'primary') : h('div', { class: 'dim small' }, run.d.position === n.id ? t('Current position') : n.visited ? t('Visited') : t('Not reachable from here')));
   };
   const legend = h('div', { class: 'map-legend' }, ...Object.entries(NODE_TYPES).map(([k, nt]) => h('span', { style: { color: nt.color }, html: `${iconSvg(nt.icon)}${esc(nodeName(k))}` })));
   const routeKey = h('div', { class: 'map-route-key' }, h('span', { class: 'route-open' }, t('Available route')), h('span', { class: 'route-walked' }, t('Travelled route')));
@@ -648,31 +675,20 @@ export function bossPrepScreen(app, root) {
   const p = run.d.pending;
   const canvas = h('canvas', { class: 'boss-art', width: 360, height: 360 });
   const body = h('div', { class: 'boss-body' });
-  const prof = p.profile;
-  const evidence = prof.length
-    ? h('div', { class: 'evidence' }, h('div', { class: 'rr-label' }, t('Signal analysis (this run only)')), ...prof.slice(0, 3).map((x, i) => h('div', { class: i === 0 ? 'ev main' : 'ev' }, msg(x.evidence))))
-    : h('div', { class: 'evidence' }, h('div', { class: 'rr-label' }, t('Signal analysis (this run only)')), h('div', { class: 'ev' }, t('Profile inconclusive: no strategy is specialized enough to counter.')));
-  const adapt = p.adaptation
-    ? h('div', { class: 'adapt-card' }, h('b', {}, t('Adaptation: {a}', { a: adaptName(p.adaptation) })), h('span', {}, adaptDesc(p.adaptation)), h('span', { class: 'dim' }, t('Break it: {b}', { b: adaptBreak(p.adaptation) })))
-    : h('div', { class: 'adapt-card none' }, h('b', {}, t('No adaptation')), h('span', {}, t('The boss fights with its base kit.')));
   const plans = h('div', { class: 'prep-plans' });
   for (const plan of PREPARED_PLANS) {
     const b = h('button', { class: 'choice', type: 'button' }, h('b', {}, t('Prepared · {plan}', { plan: planName(plan.id) })), h('span', {}, planText(plan.id)));
     b.addEventListener('click', () => choose('prepared', plan.id));
     plans.append(b);
   }
-  const volBtn = h('button', { class: 'choice volatile', type: 'button' }, h('b', {}, t('Volatile · roll the signal')), h('span', {}, t('One of: {list}. Outcome is fixed for this act and revealed on choosing.', { list: VOLATILE_OUTCOMES.map((v) => volName(v.id)).join(', ') })));
-  volBtn.addEventListener('click', () => choose('volatile'));
   const choose = (kind, planId) => {
     const r = run.chooseBossPrep(kind, planId);
     if (!r) return;
     app.audio.sfx('confirm');
     app.save();
-    if (kind === 'volatile') {
-      app.info(t('Volatile: {v}', { v: volName(p.volatileId) }), volText(p.volatileId), () => app.route());
-    } else app.route();
+    app.route();
   };
-  body.append(h('div', { class: 'boss-title' }, h('span', { class: 'dim' }, t('ACT {n} BOSS', { n: run.act })), h('h2', {}, enemyName(p.bossId))), h('p', { class: 'dim' }, enemyLore(p.bossId)), evidence, adapt, h('div', { class: 'rr-label' }, t('Choose your approach')), plans, volBtn);
+  body.append(h('div', { class: 'boss-title' }, h('span', { class: 'dim' }, t('ACT {n} BOSS', { n: run.act })), h('h2', {}, enemyName(p.bossId))), h('p', { class: 'dim' }, enemyLore(p.bossId)), h('div', { class: 'rr-label' }, t('Choose your approach')), plans);
   clear(root).append(h('div', { class: 'bossprep screen' }, runHeader(app, t('BOSS')), h('div', { class: 'boss-wrap' }, h('div', { class: 'boss-art-wrap' }, canvas), body)));
   drawEnemyStill(canvas, p.bossId, 1.2);
   app.audio.music('boss');
@@ -740,7 +756,7 @@ export function creditsScreen(app, root, onDone) {
   const row = (a, b) => h('div', { class: 'cr-row' }, h('b', {}, a), h('span', {}, b));
   const section = (title, ...rows) => h('section', { class: 'cr-sec' }, h('h3', {}, title), ...rows);
   const roll = h('div', { class: 'credits-roll' },
-    h('div', { class: 'logo' }, h('span', { class: 'logo-a' }, 'SIGNAL'), h('span', { class: 'logo-sl' }, '//'), h('span', { class: 'logo-b' }, 'BREAK')),
+    wordmark(),
     h('div', { class: 'cr-version' }, t('Version {v}', { v: VERSION })),
     section(t('Cast'), ...['gran', 'dev', 'V', 'C', 'S'].map((who) => row(speakerName(who), speakerTitle(who)))),
     section(t('Fonts'), ...FONT_CREDITS.map(([font, by]) => row(name(font), name(by))), h('div', { class: 'cr-note', translate: 'no' }, 'SIL Open Font License 1.1')),

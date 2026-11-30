@@ -247,34 +247,22 @@ test('both Act I bosses keep their own mechanics', () => {
   assert.ok(T.phases[0].pierceVuln, 'Tyrant: junk armor, Pierce hits double');
   assert.deepEqual(Object.keys(R.intents).sort(), ['decree', 'decree3', 'hourhand', 'tempo', 'toll']);
   assert.equal(R.phases[0].actTime, 4.6, 'Regent: overwound second phase acts faster');
-  assert.equal(R.intents.tempo.flow, 1.2, 'Tempo Theft names the Flow it steals');
+  assert.equal(R.intents.tempo.kind, 'lock', 'Escapement telegraphs a Lock');
 });
 
 // ── telegraphs ──
-test('the Flow bar warning matches the Flow Tempo Theft takes', () => {
+test('the Regent’s Escapement leaves Flow and the resolved chain intact', () => {
   const c = fixed(CHAIN_HAND, CHAIN_DRAW, { live: true, enemies: ['clockwork_regent'] });
   const boss = c.enemies[0];
-  boss.hp = boss.maxHp = 5000;
   c.selectHero('V');
   c.commit(byId(c, 'scrapline'));
   settle(c);
-  c.combo.deadline = c.t + 4;
-  c.combo.graceUntil = 0;
-  boss.intent = { key: 'tempo', name: 'Tempo Theft', kind: 'drain', dmg: 0, target: null };
-  boss.atb = 0.4;
-  assert.equal(c.imminentDrain(), 0, 'no warning before the wind-up');
-  boss.atb = 0.6;
-  assert.ok(Math.abs(c.imminentDrain() - 1.2) < 1e-9, 'warns of 1.2s');
   const before = c.flowLeft();
-  c.lastEnemyActT = -99;
-  boss.atb = 1;
-  c.update(1 / 60);
-  assert.ok(Math.abs(before - c.flowLeft() - 1.2) < 0.05, `the theft took ${(before - c.flowLeft()).toFixed(2)}s`);
-  // never more than would leave 0.5s
-  c.combo.deadline = c.t + 1.0;
-  boss.intent = { key: 'tempo', name: 'Tempo Theft', kind: 'drain', dmg: 0, target: null };
-  boss.atb = 0.7;
-  assert.ok(Math.abs(c.imminentDrain() - 0.5) < 0.02);
+  boss.intent = { key: 'tempo', name: 'Escapement', kind: 'lock', dmg: 6, target: 'C' };
+  c.enemyAct(boss);
+  assert.equal(c.flowLeft(), before);
+  assert.equal(c.combo.rank, 1);
+  assert.equal(Object.keys(c.locks).length, 1);
 });
 
 test('the enemy panel numbers are what the hits take: single hits after Defense, area hits per hero and in all', () => {

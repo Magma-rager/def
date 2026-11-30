@@ -97,14 +97,18 @@ test('boss -> reward -> mutation -> act II transition persists through save', ()
   assert.equal(loaded.d.bossDecisions[0].result, 'victory');
 });
 
-test('boss adaptation requires real evidence', () => {
+test('boss setup omits adaptations even for a run specialized in Cash Out', () => {
   const run = Run.create({ seed: 3 });
-  assert.equal(run.analyzeProfile().length, 0, 'fresh run has no specialization');
-  run.d.stats.combos = 1; run.d.stats.cashouts = 1;
-  assert.equal(run.analyzeProfile().length, 0, 'one cash out is not a build');
-  run.d.stats.battles = 6; run.d.stats.combos = 30; run.d.stats.cashouts = 16;
-  const p = run.analyzeProfile();
-  assert.equal(p[0].arch, 'cashout');
+  run.d.stats.battles = 6;
+  run.d.stats.combos = 30;
+  run.d.stats.cashouts = 16;
+  run.d.pending = null;
+  const boss = run.d.map.nodes.find((n) => n.type === 'boss');
+  run.d.position = run.d.map.nodes.find((n) => n.edges.includes(boss.id)).id;
+  assert.ok(run.enterNode(boss.id));
+  assert.equal(run.d.pending.adaptation, undefined);
+  assert.ok(run.chooseBossPrep('prepared', 'brace'));
+  assert.equal(run.battleSetup().profileArch, undefined);
 });
 
 test('events run without errors and card selections apply', () => {
@@ -255,6 +259,11 @@ test('events take HP from and give HP to the pool', () => {
 import fs from 'node:fs';
 import { CARDS as CARDDEFS, MIGRATE_CARDS, rewardPool as pool, graftPool } from '../src/data/cards.js';
 const fixture = (name) => JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
+const withoutBlackout = (saved) => {
+  const copy = structuredClone(saved);
+  for (const n of copy.map.nodes) if (n.trait === 'BLACKOUT') n.trait = null;
+  return copy;
+};
 const strip = (d) => {
   const { deck, version, hp, maxHp, party, exFound, progress, ...rest } = d;
   if (rest.stats) { const { exActivations, exByRecipe, exOverlaps, exDamage, ...st } = rest.stats; rest.stats = st; }
@@ -278,7 +287,7 @@ function checkCardMigration(before, after, v4 = true) {
   }
 }
 
-test('a genuine 0.2.2 save (version 3, Act I) loads as version 8: pool HP, cards and every modifier kept', () => {
+test('a genuine 0.2.2 save (version 3, Act I) loads as version 9: pool HP, cards and every modifier kept', () => {
   const v3 = fixture('save-v3-0.2.2-act1.json');
   assert.equal(v3.version, 3);
   const run = Run.load(JSON.parse(JSON.stringify(v3)));
@@ -291,17 +300,17 @@ test('a genuine 0.2.2 save (version 3, Act I) loads as version 8: pool HP, cards
   for (const kept of ['echo_chamber', 'pocket_watch', 'capstone', 'feedback_loop', 'final_notice', 'scrapfall']) assert.ok(ids.includes(kept), kept);
   const fn = run.d.deck.find((c) => c.id === 'final_notice');
   assert.deepEqual([fn.up, fn.graft], [true, 'breaker'], 'a rare upgraded, grafted card survives as itself');
-  assert.deepEqual(strip(run.d), strip(v3), 'map, position, relics, Scrap, stats, flags and pending state untouched');
+  assert.deepEqual(strip(run.d), strip(withoutBlackout(v3)), 'map, position, relics, Scrap, stats, flags and pending state untouched');
 });
 
-test('a genuine 0.2.3 save (version 4, Act II) loads as version 8 and plays on', () => {
+test('a genuine 0.2.3 save (version 4, Act II) loads as version 9 and plays on', () => {
   const v4 = fixture('save-v4-0.2.3-act2.json');
   assert.equal(v4.version, 4);
   const run = Run.load(JSON.parse(JSON.stringify(v4)));
   assert.equal(run.d.version, SAVE_VERSION);
   assert.deepEqual([run.d.hp, run.d.maxHp, run.d.act], [v4.hp, v4.maxHp, 2]);
   checkCardMigration(v4, run.d);
-  assert.deepEqual(strip(run.d), strip(v4));
+  assert.deepEqual(strip(run.d), strip(withoutBlackout(v4)));
   // Continue in Act II: the next battle builds and plays under the new rules
   run.enterNode(run.availableNodes()[0]);
   const setup = run.battleSetup();
@@ -316,7 +325,7 @@ test('a genuine 0.2.3 save (version 4, Act II) loads as version 8 and plays on',
   }
 });
 
-test('loading is idempotent; a fresh version-8 run round-trips unchanged', () => {
+test('loading is idempotent; a fresh version-9 run round-trips unchanged', () => {
   const once = Run.load(fixture('save-v3-0.2.2-act1.json')).serialize();
   const twice = Run.load(JSON.parse(JSON.stringify(once))).serialize();
   assert.deepEqual(twice, once);
@@ -373,7 +382,7 @@ test('rewards keep a deck playable: under 40% basic attacks, the first card offe
 });
 
 // ── Phase 7: save version 6 ──
-test('a genuine 0.2.6 save (version 5) loads as version 8: everything kept, an empty EX Combo record added', () => {
+test('a genuine 0.2.6 save (version 5) loads as version 9: everything kept, an empty EX Combo record added', () => {
   const v5 = fixture('save-v5-0.2.6-act1.json');
   assert.equal(v5.version, 5);
   const run = Run.load(JSON.parse(JSON.stringify(v5)));
@@ -386,7 +395,7 @@ test('a genuine 0.2.6 save (version 5) loads as version 8: everything kept, an e
   assert.deepEqual([run.d.hp, run.d.maxHp, run.d.scrap, run.d.act, run.d.floors, run.d.position], [v5.hp, v5.maxHp, v5.scrap, v5.act, v5.floors, v5.position]);
   assert.deepEqual(run.d.relics, v5.relics);
   assert.deepEqual(run.d.pending, v5.pending, 'the pending reward survives');
-  assert.deepEqual(strip(run.d), strip(v5));
+  assert.deepEqual(strip(run.d), strip(withoutBlackout(v5)));
   for (const k of Object.keys(v5.stats)) assert.deepEqual(run.d.stats[k], v5.stats[k], `stat ${k} kept`);
   // idempotent: loading the converted save again changes nothing
   const once = run.serialize();

@@ -73,7 +73,7 @@ export const LESSONS = [
   },
   {
     key: 'finish', intro: true, need: ['arte'], title: 'FINISH: A PERFECT',
-    body: 'A combo that ends on an arte can be closed with <b>FINISH</b>: a <b>PERFECT</b> gives +2 Momentum and a Churn charge. If Flow runs out right after an arte, it still counts as a Perfect.',
+    body: 'A combo that ends on an arte can be closed with <b>FINISH</b>: a <b>PERFECT</b> gives +2 Momentum and a Churn charge. If you have no legal follow-up, it ends automatically. If Flow expires after an Arte, it still counts as a Perfect.',
     when: (c) => {
       if (c.phase !== 'ACTIVE' || !c.combo) return null;
       const P = c.proj();
@@ -98,11 +98,6 @@ export const LESSONS = [
       }
       return null;
     },
-  },
-  {
-    key: 'stumble', intro: true, title: 'STUMBLE',
-    body: 'That card could not follow — the reason is written on it. A wrong tap during a combo costs 0.4s of Flow and 1 Momentum; three in one combo end it.',
-    when: (c) => (c.combo && c.combo.stumbles > 0 ? { ui: 'flow' } : null),
   },
   {
     key: 'tactical', need: ['ranks'], title: 'TOO LITTLE TIME?',
@@ -146,7 +141,7 @@ export const LESSONS = [
     when: (c) => {
       if (c.phase !== 'PRE' || c.combo) return null;
       if (c.stranded()) return { ui: 'hand' };
-      if (c.churn.charges < 1 || c.churnJamUntil > c.t) return null;
+      if (c.churn.charges < 1) return null;
       const junk = c.hand.find((u) => u && c.categoryOf(u) === 'junk');
       if (junk) return where(c, junk);
       // a hand that cannot start a combo with a basic attack, after the first few combos
@@ -159,7 +154,7 @@ export const LESSONS = [
     key: 'reserve', intro: true, need: ['attack'], title: 'RESERVE',
     body: '<b>Swipe a card up</b> to keep it in <b>Reserve</b> (2 slots). It stays out of the hand until you play it — an arte saved for its hero\'s next combo, for instance.',
     when: (c) => {
-      if (c.phase !== 'ACTIVE' || !c.history.length || c.reserve.length >= c.reserveMax() || c.reserveLatchUntil > c.t) return null;
+      if (c.phase !== 'ACTIVE' || !c.history.length || c.reserve.length >= c.reserveMax()) return null;
       const P = c.proj();
       if (!P.open) return null;
       const u = c.hand.find((x) => x && c.categoryOf(x) === 'arte' && c.def(x).owner !== P.hero && !c.isLocked(x) && !c.relayCheck(c.def(x).owner).ok && c.canStash(x));
@@ -169,7 +164,7 @@ export const LESSONS = [
   // ── Lesson 8: decisions that matter by the Act I boss (also shown to returning players) ──
   {
     key: 'cashout', late: true, need: ['ranks'], title: 'CASH OUT',
-    body: 'Low on Flow? <b>CASH OUT</b> ends the combo now for a payout (more with 2.5s+ Flow left). A combo that runs out after a basic attack is <b>Dropped</b>: no payout and −2 Momentum.',
+    body: 'Use <b>CASH OUT</b> after two or more attacks ending on a basic. If no follow-up remains, it pays automatically. If Flow expires while a follow-up is available, the payout is forfeited.',
     when: (c) => {
       if (c.phase !== 'ACTIVE' || c.executing || c.flowHeld() || c.flowLeft() >= 2.2) return null;
       const P = c.proj();
@@ -214,17 +209,8 @@ export const LESSONS = [
     when: (c) => { const e = c.aliveEnemies().find((x) => x.guard >= 10); return e ? { enemy: e.uid } : null; },
   },
   {
-    key: 'drain', late: true, title: 'FLOW THEFT',
-    body: 'This enemy is about to <b>steal Flow</b> from your combo (hourglass bubble; the red part of the Flow bar). Finish or Cash Out before it acts, or keep a second to spare.',
-    when: (c) => {
-      if (!c.combo) return null;
-      const e = c.aliveEnemies().find((x) => x.intent && x.intent.kind === 'drain' && x.atb >= 0.5);
-      return e ? { ui: 'flow' } : null;
-    },
-  },
-  {
     key: 'boss', late: true, title: 'BOSS',
-    body: 'Bosses change phase (banner) and adapt to your habits. Read each intent bubble, end combos before big hits, Churn dead cards between combos, and keep Guard for the heavy blows.',
+    body: 'Bosses change their attack patterns when the phase banner appears. Read each intent bubble, end combos before big hits, Churn dead cards between combos, and keep Guard for the heavy blows.',
     when: (c, x) => (x.kind === 'boss' && c.t < 4 && c.aliveEnemies()[0] ? { enemy: c.aliveEnemies()[0].uid } : null),
   },
   // ── Phase 7: the first EX Combo ──
@@ -253,23 +239,13 @@ export const LESSONS = [
   },
   {
     key: 'scramble', title: 'SCRAMBLED',
-    body: 'A <b>Scramble</b> changed a card\'s rank or suit for a few seconds (glitch stripes). The card shows its current values.',
+    body: 'A <b>Scramble</b> changed a card\'s suit for a few seconds (glitch stripes). The card shows its current values.',
     when: (c) => { const u = c.hand.find((x) => x && c.isScrambled(x)); return u ? where(c, u) : null; },
-  },
-  {
-    key: 'jam', title: 'SLOT JAMMED',
-    body: 'Static jammed a hand slot: no card can fill it until the static clears.',
-    when: (c) => { for (let i = 0; i < c.hand.length; i++) if (c.slotJammed(i)) return { slot: i }; return null; },
   },
   {
     key: 'glitch', title: 'GLITCH CARDS',
     body: 'Glitch cards were shuffled into your deck. They cannot be played — <b>swipe them down</b> to delete them for free.',
     when: (c) => { const u = c.hand.find((x) => x && c.categoryOf(x) === 'junk'); return u ? where(c, u) : null; },
-  },
-  {
-    key: 'latch', title: 'RESERVE LATCHED',
-    body: 'A Latch Wisp grabbed your Reserve: the stored card becomes your next draw. If the Reserve is empty, it seals it for a few seconds.',
-    when: (c) => (c.reserveLatchUntil > c.t ? { ui: 'reserve' } : null),
   },
 ];
 

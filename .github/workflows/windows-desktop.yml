@@ -154,3 +154,67 @@ jobs:
             storefront/ITCH.md
           if-no-files-found: error
           compression-level: 0
+
+  private-beta-transfer:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[beta-transfer]')
+    needs: portable
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SignalBreak-Windows-x64
+          path: transfer/windows
+      - name: Seal the verified Windows package and the corresponding Swift package
+        env:
+          SITE: ${{ vars.MIRROR_SITE_URL || format('https://{0}.website.yandexcloud.net/', vars.MIRROR_BUCKET) }}
+        run: |
+          npm ci
+          npm run build:ios
+          version=$(node -p "require('./package.json').version")
+          win="transfer/windows/SignalBreak-$version-Windows-x64.zip"
+          swift="transfer/SignalBreak-$version-Swift-Playgrounds.zip"
+          cp dist/ios/SignalBreak.swiftpm.zip "$swift"
+          win_hash=$(cut -d' ' -f1 "$win.sha256")
+          swift_hash=$(sha256sum "$swift" | cut -d' ' -f1)
+          node .github/beta-transfer/prepare.mjs "$win" "$SITE" transfer/win "$version" Windows "$win_hash"
+          node .github/beta-transfer/prepare.mjs "$swift" "$SITE" transfer/swift "$version" 'Swift Playgrounds' "$swift_hash"
+          for name in win swift; do
+            jq -r '.url | split("#") | last | "::add-mask::" + .' "transfer/$name/receipt.json"
+          done
+      - name: Upload ciphertext only to the project mirror
+        env:
+          BUCKET: ${{ vars.MIRROR_BUCKET }}
+          ENDPOINT: ${{ vars.MIRROR_ENDPOINT || 'https://storage.yandexcloud.net' }}
+          AWS_DEFAULT_REGION: ${{ vars.MIRROR_REGION || 'ru-central1' }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.MIRROR_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MIRROR_SECRET }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          test -n "$BUCKET"
+          AWS_ACCESS_KEY_ID=$(printf '%s' "$AWS_ACCESS_KEY_ID" | tr -d '[:space:]')
+          AWS_SECRET_ACCESS_KEY=$(printf '%s' "$AWS_SECRET_ACCESS_KEY" | tr -d '[:space:]')
+          echo "::add-mask::$AWS_SECRET_ACCESS_KEY"
+          export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+          for name in win swift; do
+            prefix=$(jq -r '.prefix' "transfer/$name/receipt.json")
+            [[ "$prefix" =~ ^private-beta/[a-f0-9]{24}/$ ]]
+            aws s3 cp --recursive "transfer/$name/web/" "s3://$BUCKET/$prefix" \
+              --endpoint-url "$ENDPOINT" --cache-control 'private, no-store' --only-show-errors
+          done
+      - name: Verify both exact browser download links and seal their receipts
+        run: |
+          npm install --prefix transfer/browser --ignore-scripts --no-audit --no-fund playwright@1.65.1
+          module="$PWD/transfer/browser/node_modules/playwright/index.mjs"
+          for name in win swift; do
+            node .github/beta-transfer/verify.mjs "$module" "transfer/$name"
+            jq --rawfile md "transfer/$name/download.md" '. + {markdown:$md}' "transfer/$name/receipt.json" > "transfer/$name/tested.json"
+            openssl cms -encrypt -aes256 -binary -in "transfer/$name/tested.json" \
+              -out "transfer/$name/receipt.der" -outform DER .github/beta-transfer/recipient.pem
+            printf '::notice::SB-BETA-RECEIPT-%s %s\n' "$name" "$(base64 -w0 "transfer/$name/receipt.der")"
+          done

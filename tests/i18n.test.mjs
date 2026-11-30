@@ -15,7 +15,7 @@ import { MUTATIONS } from '../src/data/mutations.js';
 import { ADAPTATIONS } from '../src/data/adaptations.js';
 import { TRAITS, NODE_TYPES } from '../src/data/traits.js';
 import { SCENES, SPEAKERS, DEFEAT_LINES, DEV_REMARKS } from '../src/data/story.js';
-import { PREPARED_PLANS, VOLATILE_OUTCOMES, THEME_NAMES } from '../src/data/acts.js';
+import { PREPARED_PLANS, LEGACY_VOLATILE_NAMES, THEME_NAMES } from '../src/data/acts.js';
 import { Run } from '../src/engine/run.js';
 import { LESSONS } from '../src/ui/lessons.js';
 import { RECIPES } from '../src/data/recipes.js';
@@ -43,7 +43,7 @@ test('all current content is translated', () => {
   for (const a of ACHIEVEMENTS) for (const text of RU.achievements[a.id] || []) filled(text, `achievement ${a.id}`);
   assert.deepEqual(Object.keys(RU.achievements).sort(), ACHIEVEMENTS.map((a) => a.id).sort());
   for (const id of Object.keys(MUTATIONS)) { filled(RU.mutations[id].name, `mutation ${id}`); filled(RU.mutations[id].text, `mutation ${id}`); }
-  for (const k of Object.keys(ADAPTATIONS)) for (const f of ['name', 'desc', 'breakText']) filled(RU.adaptations[k][f], `adaptation ${k}.${f}`);
+  for (const k of Object.keys(ADAPTATIONS)) for (const f of ['name']) filled(RU.adaptations[k][f], `adaptation ${k}.${f}`);
   for (const id of Object.keys(TRAITS)) { filled(RU.traits[id].name, `trait ${id}`); filled(RU.traits[id].text, `trait ${id}`); }
   for (const id of Object.keys(NODE_TYPES)) filled(RU.nodes[id], `node ${id}`);
   for (const [id, e] of Object.entries(ENEMIES)) {
@@ -55,7 +55,7 @@ test('all current content is translated', () => {
   }
   for (const k of [...Object.keys(ARCHETYPES), 'balanced']) filled(RU.archetypes[k], `archetype ${k}`);
   for (const p of PREPARED_PLANS) { filled(RU.plans[p.id].name, `plan ${p.id}`); filled(RU.plans[p.id].text, `plan ${p.id}`); }
-  for (const v of VOLATILE_OUTCOMES) { filled(RU.volatile[v.id].name, `volatile ${v.id}`); filled(RU.volatile[v.id].text, `volatile ${v.id}`); }
+  for (const id of Object.keys(LEGACY_VOLATILE_NAMES)) filled(RU.volatile[id].name, `historical preparation ${id}`);
   for (const act of Object.keys(THEME_NAMES)) filled(RU.themes[act], `theme ${act}`);
   for (const cat of ['basic', 'arte', 'support', 'junk']) filled(RU.categories[cat], `category ${cat}`);
   for (const r of [1, 2, 3]) filled(RU.strengths[r], `strength ${r}`);

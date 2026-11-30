@@ -15,7 +15,7 @@ import { MUTATIONS } from '../data/mutations.js';
 import { ADAPTATIONS, ARCH_FROM_ADAPT } from '../data/adaptations.js';
 import { TRAITS, NODE_TYPES } from '../data/traits.js';
 import { SCENES, SPEAKERS, DEFEAT_LINES, DEV_REMARKS } from '../data/story.js';
-import { PREPARED_PLANS, VOLATILE_OUTCOMES, THEME_NAMES } from '../data/acts.js';
+import { PREPARED_PLANS, LEGACY_VOLATILE_NAMES, THEME_NAMES } from '../data/acts.js';
 import { RU } from './ru.js';
 
 export const LANGS = [
@@ -161,8 +161,6 @@ export const mutText = (id) => (pick('mutations', id) || {}).text || MUTATIONS[i
 const adaptKey = (x) => (typeof x === 'object' && x ? adaptKey(x.id) : ADAPTATIONS[x] ? x : ARCH_FROM_ADAPT[x]);
 const adaptField = (x, f) => { const k = adaptKey(x); return k ? (pick('adaptations', k) || {})[f] || ADAPTATIONS[k][f] : ''; };
 export const adaptName = (x) => adaptField(x, 'name');
-export const adaptDesc = (x) => adaptField(x, 'desc');
-export const adaptBreak = (x) => adaptField(x, 'breakText');
 
 export const traitName = (id) => (pick('traits', id) || {}).name || TRAITS[id].name;
 export const traitText = (id) => (pick('traits', id) || {}).text || TRAITS[id].text;
@@ -219,8 +217,7 @@ export const line = (key, en, p) => fmt(pick('lines', key) || en, p);
 
 export const planName = (id) => (pick('plans', id) || {}).name || PREPARED_PLANS.find((x) => x.id === id).name;
 export const planText = (id) => (pick('plans', id) || {}).text || PREPARED_PLANS.find((x) => x.id === id).text;
-export const volName = (id) => (pick('volatile', id) || {}).name || VOLATILE_OUTCOMES.find((x) => x.id === id).name;
-export const volText = (id) => (pick('volatile', id) || {}).text || VOLATILE_OUTCOMES.find((x) => x.id === id).text;
+export const volName = (id) => (pick('volatile', id) || {}).name || LEGACY_VOLATILE_NAMES[id] || id;
 export const themeName = (act) => pick('themes', act) || THEME_NAMES[act];
 
 // Blocks of interface prose kept as tables (tutorial cards, How to Play sections).

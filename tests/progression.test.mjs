@@ -295,16 +295,17 @@ test('boss campaign milestones, encounters and Root Key reach the profile immedi
   assert.deepEqual(collections(meta).bosses, [6, 6]);
 });
 
-test('an adaptation break must be transferred from a completed boss encounter', () => {
+test('breaking boss Guard is transferred only after a completed battle', () => {
   const meta = defaultMeta();
   const run = start();
   const setup = nearBattle(run, { boss: 'scrap_tyrant' });
-  const c = arranged({ ...setup, adaptation: { id: 'reserve_seal', need: 1 } }, ['scrapline', 'rivet_jab']);
-  assert.ok(c.stash(c.hand[0]).ok);
+  const c = arranged(setup, ['scrapline', 'rivet_jab']);
+  const boss = c.enemies[0];
+  c.enemyGuard(boss, 3);
   action(c, 'scrapline');
+  assert.equal(c.progress.bossGuardBreak, 1);
   applyCheckpoint(meta, run);
   assert.equal(meta.progress.earned.adapt_break, undefined);
-  assert.equal(c.adapt.broken, true);
   commitBattle(run, c);
   applyCheckpoint(meta, run);
   earned(meta, 'adapt_break');
@@ -482,7 +483,7 @@ test('captured historical profiles and v6 run migrate idempotently without inven
   const raw = fixture('save-v6-0.2.8-gameover.json');
   assert.equal(raw.version, 6);
   const r = Run.load(saveCopy(raw));
-  assert.equal(r.d.version, 8);
+  assert.equal(r.d.version, 9);
   assert.equal(r.d.deck.length, raw.deck.length);
   assert.deepEqual(r.d.deck.map(({ uid, up, graft, rankMod }) => [uid, up, graft, rankMod]),
     raw.deck.map(({ uid, up, graft, rankMod }) => [uid, up, graft, rankMod]));

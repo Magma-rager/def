@@ -22,7 +22,7 @@ await p.evaluate(([act, boss]) => {
   r.d.bosses[+act] = boss;
   const bn = r.d.map.nodes.find((n) => n.type === 'boss');
   r.d.position = r.d.map.nodes.find((n) => n.edges.includes(bn.id)).id;
-  r.d.pending = { type: 'bossprep', nodeId: bn.id, bossId: boss, introShown: true, ...r.bossAnalysis() };
+  r.d.pending = { type: 'bossprep', nodeId: bn.id, bossId: boss, introShown: true };
   r.chooseBossPrep('prepared', 'brace');
   a.route();
 }, [act, boss]);

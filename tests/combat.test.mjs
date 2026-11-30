@@ -260,15 +260,15 @@ test('the Momentum cap holds; Overflow Valve turns the excess into damage', () =
   assert.ok(v.enemies[0].hp + v.enemies[0].guard < hp - 10);
 });
 
-test('Momentum drains take only unreserved Momentum and never go negative', () => {
+test('boss actions preserve Momentum already reserved by the queue', () => {
   const c = fixed(['piston_strike', 'scrapfall'], ['scrapline', 'rivet_jab'], { momentum: 3, enemies: ['scrap_tyrant'], opts: { adaptation: { id: 'momentum_drain', need: 12 } } });
   c.selectHero('V');
   c.commit(slot(c, 0)); // Strong executing
   c.commit(slot(c, 1)); // Scrapfall queued: 2 reserved
   const boss = c.enemies[0];
   boss.intent = { key: 'rubble', kind: 'aoe', name: 'x', dmg: 1, target: null };
-  c.enemyAct(boss); // drains min(2, available 1)
-  assert.deepEqual([c.momentum, c.reserved], [2, 2], 'only the unreserved point was drained');
+  c.enemyAct(boss);
+  assert.deepEqual([c.momentum, c.reserved], [3, 2], 'boss actions leave the resource and its reservation alone');
   settle(c);
   assert.ok(c.momentum >= 0);
   assert.equal(c.reserved, 0);
@@ -313,7 +313,7 @@ test('the preview never draws or reshuffles; an empty draw pile shows nothing un
   assert.deepEqual(c.verifyZones(), { ok: true });
 });
 
-test('Churn replaces exactly one card with the previewed one; outside a combo it pushes enemy ATB', () => {
+test('Churn replaces exactly one card with the previewed one without advancing ATB', () => {
   const c = fixed(['scrapline', 'rivet_jab', 'scrapfall', 'salvage', 'scrapline_b', 'piston_strike_b'], ['piston_strike', 'cold_start']);
   c.enemies[0].atb = 0.2;
   const before = c.hand.slice();
@@ -322,7 +322,7 @@ test('Churn replaces exactly one card with the previewed one; outside a combo it
   assert.equal(c.hand[2], next);
   for (const i of [0, 1, 3, 4, 5]) assert.equal(c.hand[i], before[i]);
   assert.ok(c.discard.includes(before[2]));
-  assert.ok(c.drainEvents().some((e) => e.type === 'atbPush'));
+  assert.equal(c.enemies[0].atb, 0.2);
   assert.equal(c.churnCard(before[2]).ok, false, 'the same card cannot be Churned twice');
   assert.deepEqual(c.verifyZones(), { ok: true });
 });
@@ -408,7 +408,7 @@ test('when Flow runs out the combo drops after a basic attack, but counts as a P
   play(a, slot(a, 0));
   advance(a, RULES.FLOW_READ_GRACE + RULES.FLOW_INITIAL + 0.2);
   assert.equal(a.history[0].type, 'forced');
-  assert.equal(a.momentum, 3, 'Weak +1, Dropped −2');
+  assert.equal(a.momentum, 5, 'the Weak attack still grants its normal Momentum');
   const b = fixed(['piston_strike', 'scrapfall', 'sunderline'], [], { momentum: 4 });
   b.selectHero('V');
   play(b, slot(b, 0));
@@ -418,19 +418,17 @@ test('when Flow runs out the combo drops after a basic attack, but counts as a P
   assert.equal(b.history[0].type, 'perfect');
 });
 
-test('illegal taps during a combo stumble with a bounded penalty; the third ends it', () => {
+test('illegal commands do not change Flow, Momentum, queue, or cards', () => {
   const c = fixed(['piston_strike', 'scrapline', 'rivet_jab'], ['scrapline_b'], { momentum: 3 });
   play(c, slot(c, 0));
   const bad = slot(c, 1);
   assert.equal(c.check(bad).reason, 'rank');
-  const d0 = c.combo.deadline;
-  c.playCard(bad);
-  assert.ok(c.combo.deadline <= d0 - RULES.STUMBLE_FLOW + 1e-9);
-  c.playCard(bad);
-  c.playCard(bad);
-  assert.equal(c.combo, null);
-  assert.equal(c.history[0].type, 'forced');
-  assert.ok(c.momentum >= 0);
+  const before = [c.combo.deadline, c.momentum, c.hand.slice(), c.combo.cards.length];
+  c.drainEvents();
+  for (let n = 0; n < 5; n++) assert.equal(c.playCard(bad).ok, false);
+  assert.deepEqual([c.combo.deadline, c.momentum, c.hand, c.combo.cards.length], before);
+  assert.equal(c.history.length, 0);
+  assert.deepEqual(c.drainEvents(), []);
 });
 
 test('Clean Exit ends the combo as a Cash Out and pays it out', () => {
@@ -440,7 +438,7 @@ test('Clean Exit ends the combo as a Cash Out and pays it out', () => {
   const hp = c.enemies[0].hp + c.enemies[0].guard;
   play(c, slot(c, 1));
   assert.equal(c.history[0].type, 'cashout');
-  assert.ok(c.drainEvents().some((e) => e.type === 'cashout'), 'the payout happened');
+  assert.equal(c.drainEvents().filter((e) => e.type === 'cashout').length, 1, 'one payout');
   assert.ok(c.enemies[0].hp + c.enemies[0].guard < hp - 10);
 });
 
@@ -493,14 +491,22 @@ test('scramble shifts attack ranks and suits only (never support) and expires', 
   assert.equal(Object.keys(c.temp).length, 0);
 });
 
-test('jammed slot refills from the draw pile after it expires', () => {
+test('Static Lock keeps all six hand slots usable for draws and permits Churn', () => {
   const c = mk({ enemies: ['interference_mite'] });
-  c.enemies[0].atb = -100;
-  c.jamSlot(c.enemies[0], 4);
-  const s = Number(Object.keys(c.jams)[0]);
-  assert.equal(c.hand[s], null);
-  advance(c, 4.1);
-  assert.notEqual(c.hand[s], null);
+  const e = c.enemies[0];
+  e.atb = -100;
+  const before = c.hand.slice();
+  e.intent = { key: 'static', kind: 'lock', target: null };
+  c.enemyAct(e);
+  assert.deepEqual(c.hand, before);
+  const u = before.find((id) => c.isLocked(id));
+  assert.ok(u);
+  assert.equal(c.check(u).reason, 'locked');
+  const next = c.nextCard();
+  assert.ok(c.churnCard(u).ok);
+  assert.equal(c.hand[before.indexOf(u)], next);
+  assert.equal(c.isLocked(u), false);
+  assert.ok(c.wasLocked.has(u));
   assert.deepEqual(c.verifyZones(), { ok: true });
 });
 

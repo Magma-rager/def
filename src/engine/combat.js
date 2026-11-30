@@ -23,7 +23,7 @@ export const RULES = {
   RECOVER_SEGMENT: 1.5, // a hero's Recovery after its segment: this + RECOVER_PER_CARD per card it played
   RECOVER_PER_CARD: 0.3,
   RECOVER_SUPPORT: 2.0, // Recovery after a support action
-  RELAY_MOMENTUM: 1, // Momentum a Relay gives when it executes (none under the Relay Jammer adaptation)
+  RELAY_MOMENTUM: 1, // Momentum a Relay gives when it executes
   RELAY_FIRST_BONUS: 0.1, // the incoming hero's first card: +10% damage per Relay so far in the chain
   RELAY_HOLD: 1.2, // the decision window holds this long after a Relay
   // Phase 6 (docs/AUDIT.md, Relay accessibility): after the incoming hero's first card has executed the
@@ -37,7 +37,6 @@ export const RULES = {
   FLOW_ABS_MAX: 14, // prototype (was 6.2): longest combo, counted from the opener, not counting the grace
   FLOW_BAR_SECONDS: 8, // the Flow bar's full width
   EX_COMBOS: true, // Phase 7: EX Combo recipes on. A measurement switch only (tools/simulate.mjs SB_EX=off); no setting exposes it
-  QUICK_CASH_LEFT: 2.5, // prototype (was 1.5): Flow left for a Quick Cash Out
   MOMENTUM_COST: 3,
   FLOW_SPEND: 1.5, // prototype (was 0.6)
   GUARD_SPEND: 8,
@@ -47,10 +46,8 @@ export const RULES = {
   CHURN_MAX: 3,
   CHURN_REGEN: 7,
   MOMENTUM_MAX: 10,
-  STUMBLE_FLOW: 0.4,
-  MAX_STUMBLES: 3,
   CASHOUT_MIN: 2,
-  RECOVER: { perfect: 1.0, cashout: 0.8, forced: 1.2 }, // prototype (was 0.45/0.3/0.9): a breather; enemies wait too
+  RECOVER: { perfect: 1.0, cashout: 0.8, single: 0.8, forced: 1.2 }, // prototype (was 0.45/0.3/0.9): a breather; enemies wait too
   ENEMY_PACE: { 1: 0.7, 2: 0.82, 3: 0.9 }, // prototype: enemy ATB speed by act (was 1 everywhere)
   ENEMY_SPACING: 1.2, // prototype: at least this many seconds between two enemy actions
   // shared party HP and individual Defense (docs/COMBAT_SPEC.md §4, §15)
@@ -64,9 +61,6 @@ export const RULES = {
   GUARD_CAP: 80,
   FINISHER_HOLD: 0.7,
 };
-
-// Illegal taps that cost a Stumble during a combo (docs/COMBAT_SPEC.md §8.4).
-const SEQ_REASONS = new Set(['rank', 'owner', 'needbasic', 'momentum']);
 
 export const PARTY_DEFS = {
   V: { name: 'Hessa', role: 'Vanguard' },
@@ -96,7 +90,6 @@ export class Combat {
     this.act = opts.act || 1;
     this.prep = opts.prep || {};
     this.tutorial = !!opts.tutorial;
-    this.profileArch = opts.profileArch || null;
     this.t = 0;
     this.hold = 0;
     this.lastEnemyActT = -10;
@@ -119,12 +112,9 @@ export class Combat {
     this.discard = [];
     this.exhaust = [];
     this.locks = {}; // uid -> {until, dur, source}
-    this.temp = {}; // uid -> {until, flip, rankDelta, source}
-    this.jams = {}; // slot -> {until, source}
+    this.temp = {}; // uid -> {until, source}
     this.wild = new Set(); // WILD_SIGNAL temporary EX cards
     this.wasLocked = new Set(); // for Signal Thief
-    this.reserveLatchUntil = 0;
-    this.churnJamUntil = 0;
     // Commands (docs/COMBAT_SPEC.md §7.1, §11.3): a committed card waits in the queue with its Momentum
     // reserved until it executes or is cancelled. Phase 4 executes each command at once (playCard); the
     // queue zone, reservation and cancel exist so Phase 5 can run commands over time.
@@ -153,8 +143,7 @@ export class Combat {
     this.guardHoldUntil = 0;
     this.counter = 0;
     this.momentum = 0;
-    this.churn = { charges: this.churnMax(), regen: 0, freeUsed: false, prepared: null };
-    this.citation = null; // Protocol Auditor penalty
+    this.churn = { charges: this.churnMax(), regen: 0, freeUsed: false, bearingsUsed: false, prepared: null };
 
     // ── enemies ──
     this.enemies = [];
@@ -169,17 +158,13 @@ export class Combat {
     }
     this.target = this.enemies[0] ? this.enemies[0].uid : null;
 
-    // ── adaptation (boss only) ──
-    this.adapt = opts.adaptation ? { ...opts.adaptation, progress: 0, broken: false } : null;
-    if (this.adapt && this.prep.scout) this.adapt.need = Math.max(1, Math.ceil(this.adapt.need / 2));
-
     // ── stats ──
     this.stats = {
       techniques: 0,
       damage: 0, maxHit: 0, combos: 0, perfect: 0, cashouts: 0, forced: 0, longest: 0, churns: 0, stashes: 0,
       reservePlays: 0, relays: 0, crosses: 0, steps: 0, guardGained: 0, guardAbsorbed: 0, interference: 0,
       variantPlays: { A: 0, B: 0, EX: 0 }, cardsPlayed: 0, momentumSpent: 0, flowGained: 0, longCombos: 0,
-      stumbles: 0, damageTaken: 0, interferencePayoffs: 0, bestComboDamage: 0, finishers: 0,
+      autoCashouts: 0, autoPerfects: 0, autoSingles: 0, damageTaken: 0, interferencePayoffs: 0, bestComboDamage: 0, finishers: 0,
       basics: 0, artes: 0, supports: 0, momentumGained: 0, rejected: 0, byHero: { V: 0, C: 0, S: 0 }, strandedChurns: 0,
       // Phase 5: commands, chains by number of heroes, time by player state, hero Recovery
       commands: 0, cancelled: 0, chainHeroes: { 1: 0, 2: 0, 3: 0 }, chainCards: 0, chainArtes: 0, relayMomentum: 0,
@@ -198,8 +183,8 @@ export class Combat {
     // ── battle-start effects ──
     if (this.relics.has('pressure_gauge')) this.momentum += 2;
     if (this.trait === 'HOTWIRE') this.momentum += 3;
-    if (this.prep.startMomentum) this.momentum += this.prep.startMomentum;
     this.momentum = Math.min(this.momentum, this.momentumMax());
+    if (this.prep.startMomentum) this.momentum += this.prep.startMomentum;
     if (this.prep.startGuard) this.addGuard(this.prep.startGuard, true);
     if (this.prep.churnBonus) this.churn.charges += this.prep.churnBonus;
     if (this.relics.has('signal_flare')) for (const e of this.enemies) e.st.exposed = 6;
@@ -207,8 +192,7 @@ export class Combat {
     for (const e of this.enemies) {
       if (e.tier !== 'boss') continue;
       if (this.prep.bossDelay) e.atb = -this.prep.bossDelay / e.actTime;
-      if (this.prep.bossGuard) this.enemyGuard(e, this.prep.bossGuard);
-      if (this.prep.bossHaste) e.flags.prepHaste = this.prep.bossHaste;
+      if (this.prep.bossExposed) e.st.exposed = Math.max(e.st.exposed || 0, this.prep.bossExposed);
     }
     this.firstCombo = true;
 
@@ -269,17 +253,6 @@ export class Combat {
   guardSpendAmount() {
     return this.relics.has('tower_plate') ? 10 : RULES.GUARD_SPEND;
   }
-  adaptOn(id) {
-    return this.adapt && !this.adapt.broken && this.adapt.id === id && this.enemies.some((e) => e.alive && e.tier === 'boss');
-  }
-  adaptProgress(n) {
-    if (!this.adapt || this.adapt.broken) return;
-    this.adapt.progress = Math.min(this.adapt.need, this.adapt.progress + n);
-    if (this.adapt.progress >= this.adapt.need) {
-      this.adapt.broken = true;
-      this.emit({ type: 'banner', text: 'ADAPTATION BROKEN', sub: { k: '{adapt} disabled', p: { adapt: { adapt: this.adapt.id } } }, tone: 'good' });
-    }
-  }
   inHand(uid) {
     return this.hand.indexOf(uid);
   }
@@ -308,10 +281,7 @@ export class Combat {
     const inst = this.cards.get(uid);
     const d = CARDS[inst.id];
     if (!isOffensive(d)) return 0;
-    let r = gaugedRank(d, inst.rankMod); // a re-gauged rank stays in its category (Phase 8)
-    const m = this.temp[uid];
-    if (m && m.until > this.t) r += m.rankDelta || 0;
-    return Math.max(1, Math.min(9, r));
+    return gaugedRank(d, inst.rankMod);
   }
   effVariant(uid) {
     const inst = this.cards.get(uid);
@@ -321,7 +291,7 @@ export class Combat {
     const m = this.temp[uid];
     if (m && m.until > this.t) {
       if (this.relics.has('glitch_jar')) return 'EX';
-      if (m.flip && v !== 'EX') v = v === 'A' ? 'B' : 'A';
+      if (v !== 'EX') v = v === 'A' ? 'B' : 'A';
     }
     return v;
   }
@@ -499,18 +469,17 @@ export class Combat {
   // Single source of truth for "can this card be committed right now" (docs/COMBAT_SPEC.md §8.2,
   // §10). The hand, the Reserve, keyboard input, the bots and the tests all use it. Offensive cards
   // are judged against the projected chain (above); `rank`/`variant` are frozen into the command.
-  check(uid, { performer } = {}) {
+  check(uid, { performer } = {}, projection, available = this.available()) {
     const inst = this.cards.get(uid);
     if (!inst) return { ok: false, reason: 'missing', text: 'Missing card' };
     const d = CARDS[inst.id];
     const zone = this.hand.includes(uid) ? 'hand' : this.reserve.includes(uid) ? 'reserve' : null;
     if (!zone) return { ok: false, reason: 'zone', text: 'Not in hand' };
     if (this.phase === 'END') return { ok: false, reason: 'end', text: 'Battle over' };
-    if (d.category === 'junk') return { ok: false, reason: 'junk', text: 'Glitch: swipe down' };
-    if (zone === 'reserve' && this.reserveLatchUntil > this.t) return { ok: false, reason: 'latched', text: 'Reserve sealed' };
+    if (d.category === 'junk') return { ok: false, reason: 'junk', text: 'Glitch: Churn to clear' };
     if (this.isLocked(uid)) return { ok: false, reason: 'locked', text: { k: 'Locked {s}s', p: { s: { n: this.lockLeft(uid), d: 1 } } } };
     if (this.phase === 'RECOVER') return { ok: false, reason: 'recover', text: 'Breather' };
-    if (this.queueFull()) return { ok: false, reason: 'queue', text: 'Queue full' };
+    if (!projection && this.queueFull()) return { ok: false, reason: 'queue', text: 'Queue full' };
     const cost = d.cost || 0;
     const short = () => ({ ok: false, reason: 'momentum', text: { k: 'Needs {n} Momentum', p: { n: cost } } });
     // support: independent of chains; costs its performer's action (Recovery afterwards)
@@ -518,7 +487,7 @@ export class Combat {
       // a technique (docs/COMBAT_SPEC.md §29) reshapes the active combo: there must be one, with a card
       // in its current part, and not already ending
       if (d.tech) {
-        const P = this.proj();
+        const P = projection || this.proj();
         if (!P.open) return { ok: false, reason: 'nocombo', text: 'Needs a combo' };
         if (P.finish || P.ending) return { ok: false, reason: 'finishing', text: 'Combo ending' };
         if (P.seg < 1) return { ok: false, reason: 'needcard', text: 'Play a card first' };
@@ -527,12 +496,12 @@ export class Combat {
       if (itemPick && !this.heroReady(performer)) return { ok: false, reason: 'busy', text: 'Choose a Ready hero' };
       const hero = itemPick ? performer : this.supportPerformer(d);
       if (!hero) return { ok: false, reason: 'busy', text: d.owner ? this.busyText(d.owner) : 'Every hero is busy' };
-      if (this.available() < cost) return short();
+      if (available < cost) return short();
       return { ok: true, kind: 'support', zone, category: 'support', hero };
     }
     const rank = this.effRank(uid);
     const variant = this.effVariant(uid);
-    const P = this.proj();
+    const P = projection || this.proj();
     if (P.finish || P.ending) return { ok: false, reason: 'finishing', text: 'Combo ending' };
     if (!P.open) {
       // a chain starts with a basic attack, performed by the starter
@@ -547,7 +516,7 @@ export class Combat {
     }
     const r = seqCheck(P.rank, P.variant, rank, variant, this.crossIsStep());
     if (!r.ok) return { ok: false, reason: 'rank', text: { k: 'Needs rank {n}+', p: { n: P.rank + 1 } } };
-    if (this.available() < cost) return short();
+    if (available < cost) return short();
     const first = P.seg === 0;
     return { ok: true, kind: first ? (P.relays ? 'relay' : 'open') : r.kind, step: !first && r.step, cross: !first && r.cross, zone, category: d.category, hero: P.hero, rank, variant };
   }
@@ -573,42 +542,41 @@ export class Combat {
   stranded() {
     if (this.phase !== 'PRE' || this.combo) return false;
     const held = [...this.hand, ...this.reserve].filter(Boolean);
-    if (!held.length || !this.hand.some((u) => u && !this.isLocked(u))) return false;
+    if (!held.length || !this.hand.some(Boolean)) return false;
     return !held.some((u) => this.cardUsable(u));
   }
   // Whether a card could start or join something if every hero were free (cards and Momentum only).
   cardUsable(u) {
     const d = this.def(u);
     if (!d || d.category === 'junk' || this.isLocked(u)) return false;
-    if (this.reserve.includes(u) && this.reserveLatchUntil > this.t) return false;
     if (d.category === 'basic') return true;
     if (d.category === 'support') return this.available() >= (d.cost || 0);
     return false; // an arte never starts a chain
   }
-  // Whether the chain's hero still has an offensive card that is legal now.
-  hasContinuation() {
-    for (const u of [...this.hand, ...this.reserve]) {
-      if (!u) continue;
-      const d = this.def(u);
-      if (d && isOffensive(d) && this.check(u).ok) return true;
-    }
-    return false;
+  // Assess actual follow-ups against the same legality rules as committing a card. A filled
+  // command queue is a temporary scheduling constraint, not a reason to end a chain.
+  hasContinuation(P = this.proj(), available = this.available(), basicsOnly = false) {
+    return [...this.hand, ...this.reserve].some((uid) => {
+      const d = uid && this.def(uid);
+      return d && (basicsOnly ? d.category === 'basic' : isOffensive(d)) && this.check(uid, {}, P, available).ok;
+    });
   }
-  // Whether a Relay could still happen in this chain: a hero who has not joined it yet (Ready now or
-  // later — recovering and committed heroes become Ready within a few seconds).
+
   relayStillPossible() {
-    const c = this.combo;
-    if (!c) return false;
-    return this.party.some((p) => !c.owners.includes(p.id));
+    return this.party.some(({ id: to }) => {
+      const P = this.proj();
+      return this.relayCheck(to, P).ok &&
+        this.hasContinuation(this.applyProj(P, { type: 'relay', to }), this.available(), true);
+    });
   }
 
   // Relay eligibility (docs/COMBAT_SPEC.md §9), kept in one place so the rule can change without
   // touching the scheduler. Decision A is open: RULES.RELAY_NEEDS_ARTE (default false, the
   // specification's prototype) would require an arte in the outgoing segment.
-  relayCheck(to) {
+  relayCheck(to, projection) {
     if (this.phase === 'END') return { ok: false, reason: 'end', text: 'Battle over' };
     if (!this.member(to)) return { ok: false, reason: 'missing', text: 'Missing hero' };
-    const P = this.proj();
+    const P = projection || this.proj();
     if (!P.open) return { ok: false, reason: 'nochain', text: 'No combo running' };
     if (P.finish || P.ending) return { ok: false, reason: 'finishing', text: 'Combo ending' };
     if (to === P.hero) return { ok: false, reason: 'same', text: { k: '{hero} is attacking', p: { hero: { hero: to } } } };
@@ -616,7 +584,7 @@ export class Combat {
     if (P.seg < 1) return { ok: false, reason: 'setup', text: 'Play a card before the Relay' };
     if (RULES.RELAY_NEEDS_ARTE && !P.segArte) return { ok: false, reason: 'setup', text: 'Relay after an arte' };
     if (!this.heroReady(to)) return { ok: false, reason: 'busy', text: this.busyText(to) };
-    if (this.queueFull()) return { ok: false, reason: 'queue', text: 'Queue full' };
+    if (!projection && this.queueFull()) return { ok: false, reason: 'queue', text: 'Queue full' };
     return { ok: true, from: P.hero, to };
   }
 
@@ -660,28 +628,15 @@ export class Combat {
     }
     return this.draw.length ? this.draw.shift() : null;
   }
-  slotJammed(i) {
-    const j = this.jams[i];
-    return !!(j && j.until > this.t);
-  }
   refill(exclude) {
     for (let i = 0; i < RULES.HAND; i++) {
-      if (this.hand[i] !== null || this.slotJammed(i) || this.heldSlots.has(i)) continue;
+      if (this.hand[i] !== null || this.heldSlots.has(i)) continue;
       const uid = this.drawTop(exclude);
       if (!uid) continue;
       this.hand[i] = uid;
       if (this.trait === 'WILD_SIGNAL' && !this.wild.has(uid) && isOffensive(this.def(uid)) && this.rng.chance(0.25)) this.wild.add(uid);
       this.emit({ type: 'draw', uid, slot: i });
     }
-  }
-  // a jammed slot's card goes to the bottom of the draw pile
-  tuck(i) {
-    const uid = this.hand[i];
-    if (!uid) return;
-    this.hand[i] = null;
-    this.clearChurnMark(uid);
-    this.draw.push(uid);
-    this.emit({ type: 'tuck', uid, slot: i });
   }
   // Integrity: every card instance lives in exactly one zone (draw, hand, Reserve, queue, executing,
   // discard, exhaust); held slots match the commands whose cards came from them; reservations match
@@ -724,9 +679,17 @@ export class Combat {
     const t = d.tech ? d.tech((k) => cardValue(d, inst.up, k), !!fromReserve) : {};
     return { rewind: Math.max(0, Math.floor(t.rewind || 0)), suit: t.suit || null };
   }
-  // a technique in hand or Reserve that could be performed now (the combo should not auto-finish)
   techniqueAvailable() {
-    return [...this.hand, ...this.reserve].some((u) => u && this.def(u).tech && this.check(u).ok);
+    return [...this.hand, ...this.reserve].some((uid) => {
+      if (!uid || !this.def(uid).tech) return false;
+      const P = this.proj();
+      const check = this.check(uid, {}, P);
+      if (!check.ok) return false;
+      const tech = this.techOf(uid, check.zone === 'reserve');
+      return tech.rewind > 0 && this.hasContinuation(
+        this.applyProj(P, { type: 'support', tech }), this.available() - (this.def(uid).cost || 0),
+      );
+    });
   }
 
   // ───────────────────────── commands (docs/COMBAT_SPEC.md §7.1, §11.3, §16) ─────────────────────────
@@ -735,10 +698,7 @@ export class Combat {
   // o.target is the recipient of Braced. o.performer is the hero who uses a neutral item.
   commit(uid, o = {}) {
     const chk = this.check(uid, o);
-    if (!chk.ok) {
-      this.stumble(uid, chk);
-      return { ok: false, chk };
-    }
+    if (!chk.ok) return { ok: false, chk };
     const d = this.def(uid);
     let slot = -1;
     if (chk.zone === 'reserve') this.reserve.splice(this.reserve.indexOf(uid), 1);
@@ -807,6 +767,7 @@ export class Combat {
     this.restoreCmd(cmd, why);
     this.revalidateQueue();
     this.abortEmptyChain();
+    this.autoFinish();
     return true;
   }
   cancel(cmd) {
@@ -919,7 +880,6 @@ export class Combat {
     if (cmd.cost > 0) {
       this.momentum -= cmd.cost;
       this.stats.momentumSpent += cmd.cost;
-      if (this.adaptOn('momentum_drain')) this.adaptProgress(cmd.cost);
       this.emit({ type: 'momentum', delta: -cmd.cost, why: CARDS[this.cards.get(cmd.uid).id].name });
     }
     const anim = this.cmdAnim(cmd);
@@ -983,7 +943,9 @@ export class Combat {
   autoFinish() {
     const c = this.combo;
     if (!c || c.pendingEnd || this.chainPending() || this.phase !== 'ACTIVE') return;
-    if (this.lastIsArte() && c.lastCmd === 'card' && !this.hasContinuation() && !this.relayStillPossible() && !this.techniqueAvailable()) this.finishCombo('perfect');
+    if (!c.cards.length || this.hasContinuation() || this.relayStillPossible() || this.techniqueAvailable()) return;
+    const type = this.lastIsArte() ? 'perfect' : c.cards.length >= RULES.CASHOUT_MIN ? 'cashout' : 'single';
+    this.finishCombo(type, true);
   }
   // End the chain now if nothing of it is executing, otherwise as soon as the executing command
   // completes. Unstarted chain commands are cancelled at once (docs/COMBAT_SPEC.md §12.3, §16).
@@ -999,23 +961,7 @@ export class Combat {
   // ───────────────────────── player actions ─────────────────────────
   // A tap on a card: commit it (it executes when its turn in the queue comes).
   playCard(uid, o) {
-    const r = this.commit(uid, o);
-    return r.ok ? r.chk : r.chk;
-  }
-
-  stumble(uid, chk) {
-    this.stats.rejected++;
-    this.emit({ type: 'reject', uid, reason: chk.reason, text: chk.text });
-    if (this.phase !== 'ACTIVE' || !SEQ_REASONS.has(chk.reason) || !this.combo || this.combo.pendingEnd) return;
-    // short of Momentum while commands are still executing is not a mistake: their gains are coming
-    if (chk.reason === 'momentum' && (this.executing || this.queue.length)) return;
-    const c = this.combo;
-    c.stumbles++;
-    this.stats.stumbles++;
-    c.deadline = Math.max(this.t + 0.15, c.deadline - RULES.STUMBLE_FLOW);
-    if (this.available() > 0) this.momentum -= 1;
-    this.emit({ type: 'stumble', uid, n: c.stumbles });
-    if (c.stumbles >= RULES.MAX_STUMBLES) this.requestEnd('forced');
+    return this.commit(uid, o).chk;
   }
 
   startCombo(hero) {
@@ -1026,13 +972,13 @@ export class Combat {
       deadline: Math.min(this.t + RULES.FLOW_INITIAL + extra, this.t + RULES.FLOW_ABS_MAX),
       graceUntil: 0, graceUsed: 0, hero, owner: hero, hasBasic: false, segArte: false, segCards: 0, artes: 0, lastCmd: null,
       refundUsed: 0, cards: [], rank: 0, variant: null, relays: 0, crosses: 0, steps: 0, climbs: 0,
-      damage: 0, guardGained: 0, stumbles: 0, owners: [hero], suits: [], stepBonus: 0, refundBonus: 0,
+      damage: 0, guardGained: 0, owners: [hero], suits: [], stepBonus: 0, refundBonus: 0,
       relayEcho: 0, relayEchoUsed: false, nextRelayEcho: 0, cashPct: 0, cashPerCard: 0, stored: [], pendingBonus: 0,
       harness: 0, relayBoost: 0, closeAsCashOut: false, churned: false, len: 0, pendingEnd: null, stopwatch: extra > 0,
       segments: [{ hero, cards: 0, basics: 0, artes: 0 }],
       // EX Combos (Phase 7): the chain's executed events in order, the recipes already triggered in it,
       // and the Cash Out payout dealt (docs/COMBAT_SPEC.md §28)
-      log: [], preparedDraw: this.churn.prepared, churnDraws: new Set(), ex: new Set(), payout: 0, quick: false,
+      log: [], preparedDraw: this.churn.prepared, churnDraws: new Set(), ex: new Set(), payout: 0,
     };
     this.churn.prepared = null;
     this.phase = 'ACTIVE';
@@ -1044,7 +990,6 @@ export class Combat {
     if (!c) return 0; // the card's own damage may already have ended the battle (e.g. a lethal Slipstream)
     let per = RULES.FLOW_REFUND * (this.relics.has('brass_metronome') ? 1.33 : 1) + c.refundBonus;
     if (this.mutations.has('ascendant_ladder') && c.cards[entryIndex] && c.cards[entryIndex].step) per += 0.06;
-    if (this.adaptOn('long_chain') && entryIndex >= 4) per *= 0.5;
     const amt = Math.min(per * times, RULES.FLOW_REFUND_MAX - c.refundUsed);
     if (amt <= 0) return 0;
     c.refundUsed += amt;
@@ -1058,7 +1003,6 @@ export class Combat {
   addFlow(sec, src) {
     if (!this.combo) return 0;
     if (src && this.phase === 'ACTIVE') this.combo.log.push({ k: 'flow', src });
-    if (this.adaptOn('flow_clamp')) sec *= 0.5;
     const before = this.combo.deadline;
     this.combo.deadline = Math.min(this.combo.deadline + sec, this.flowCap());
     const got = this.combo.deadline - before;
@@ -1154,13 +1098,8 @@ export class Combat {
     this.stats.byHero[hero]++;
     this.stats.cardsPlayed++;
     this.stats.variantPlays[variant] = (this.stats.variantPlays[variant] || 0) + 1;
-    if (fromReserve) { this.stats.reservePlays++; if (this.adaptOn('reserve_seal')) this.adaptProgress(1); }
+    if (fromReserve) this.stats.reservePlays++;
     if (d.tags.includes('interference')) this.stats.interferencePayoffs++;
-    if (this.adapt && !this.adapt.broken) {
-      if (this.adapt.id === 'suit_filter_A' && variant !== 'A') this.adaptProgress(1);
-      if (this.adapt.id === 'suit_filter_B' && variant !== 'B') this.adaptProgress(1);
-    }
-
     // sequence state set before fx so effects may override it (rewind, suit change)
     c.rank = rank;
     c.variant = variant;
@@ -1229,11 +1168,7 @@ export class Combat {
     if (this.phase === 'END' || this.combo !== c) return; // fx may have ended the battle or the chain
     this.refill();
     // Clean Exit: the chain ends as a Cash Out once this card has finished executing
-    if (d.category === 'arte' && c.closeAsCashOut) {
-      this.payout(1, true);
-      if (this.phase !== 'END') this.requestEnd('cashout');
-      else this.evalRecipes(c, { kind: 'end', end: 'cashout' });
-    }
+    if (d.category === 'arte' && c.closeAsCashOut) this.requestEnd('cashout');
   }
 
   // A support card resolving: not part of any chain (it neither starts, extends, ends nor pauses
@@ -1253,7 +1188,6 @@ export class Combat {
     this.stats.cardsPlayed++;
     if (fromReserve) {
       this.stats.reservePlays++;
-      if (this.adaptOn('reserve_seal')) this.adaptProgress(1);
       if (this.mutations.has('deep_pockets')) this.gainMomentum(1, 'Reserve');
     }
     let mult = 1;
@@ -1320,12 +1254,10 @@ export class Combat {
     c.segments.push({ hero: to, cards: 0, basics: 0, artes: 0 });
     c.log.push({ k: 'relay', from, to });
     this.emit({ type: 'relay', from, to, n: c.relays, bonus: Math.round(c.relayBoost * 100) });
-    if (!this.adaptOn('relay_jam')) {
-      const before = this.momentum;
-      this.gainMomentum(RULES.RELAY_MOMENTUM, 'Relay');
-      this.stats.relayMomentum += this.momentum - before;
-      if (noArte) this.stats.relayMomentumNoArte += this.momentum - before;
-    }
+    const before = this.momentum;
+    this.gainMomentum(RULES.RELAY_MOMENTUM, 'Relay');
+    this.stats.relayMomentum += this.momentum - before;
+    if (noArte) this.stats.relayMomentumNoArte += this.momentum - before;
     // Relay Echoes repeat the outgoing segment's last attack (the last card that dealt damage)
     let prev = -1;
     for (let i = c.cards.length - 1; i >= 0; i--) if (c.cards[i].dmg > 0) { prev = i; break; }
@@ -1349,11 +1281,7 @@ export class Combat {
     if (!c) return;
     const P = this.baseProj();
     if (!this.finishable(cmd.mode, P)) return; // no longer possible (an earlier command was dropped)
-    if (cmd.mode === 'cashout') {
-      this.payout(1, true);
-      if (this.phase !== 'END' && this.combo === c) this.finishCombo('cashout');
-      else if (this.phase === 'END') this.evalRecipes(c, { kind: 'end', end: 'cashout' }); // the payout won the battle
-    } else this.finishCombo('perfect');
+    this.finishCombo(cmd.mode);
   }
 
   // the end-of-chain button: FINISH after an arte (a Perfect), CASH OUT after a basic attack
@@ -1457,7 +1385,6 @@ export class Combat {
         entry.spentAll = n;
         entry.spent = (entry.spent || 0) + n; // the card's own cost is already in `spent` (Pressure Release reads it)
         self.stats.momentumSpent += n;
-        if (self.adaptOn('momentum_drain')) self.adaptProgress(n);
         if (n) self.emit({ type: 'momentum', delta: -n, why: def.name });
         return n;
       },
@@ -1492,7 +1419,7 @@ export class Combat {
       brace: (sec) => (echoing ? null : self.brace(sec, entry.target)),
       stashBestArte() {
         if (echoing) return false;
-        if (self.reserve.length + self.pendingFromReserve() >= self.reserveMax() || self.reserveLatchUntil > self.t) return false;
+        if (self.reserve.length + self.pendingFromReserve() >= self.reserveMax()) return false;
         let best = -1, bestRank = -1;
         self.hand.forEach((u, i) => {
           if (u && self.categoryOf(u) === 'arte' && !self.isLocked(u) && self.effRank(u) > bestRank) { best = i; bestRank = self.effRank(u); }
@@ -1539,15 +1466,20 @@ export class Combat {
     if (this.phase === 'END') return { ok: false, text: 'Battle over' };
     const d = this.def(uid);
     const junk = d.category === 'junk';
-    if (this.isLocked(uid)) { this.emit({ type: 'reject', uid, reason: 'locked', text: 'Locked' }); return { ok: false, text: 'Locked' }; }
-    if (!junk && this.churnJamUntil > this.t) { this.emit({ type: 'reject', uid, reason: 'snared', text: 'Churn snared' }); return { ok: false, text: 'Churn snared' }; }
     const stranded = !junk && this.stranded();
     const free = junk || stranded || (this.relics.has('beta_badge') && !this.churn.freeUsed);
     if (!free && this.churn.charges < 1) { this.emit({ type: 'reject', uid, reason: 'nocharge', text: 'No Churn charges' }); return { ok: false, text: 'No Churn charges' }; }
     if (stranded) this.stats.strandedChurns++;
     else if (!junk && this.relics.has('beta_badge') && !this.churn.freeUsed) this.churn.freeUsed = true;
-    else if (!junk) this.churn.charges -= 1;
+    else if (!junk) {
+      this.churn.charges -= 1;
+      if (this.relics.has('oiled_bearings') && !this.churn.bearingsUsed) {
+        this.churn.bearingsUsed = true;
+        this.gainChurn(1);
+      }
+    }
     this.hand[slot] = null;
+    this.unlock(uid);
     if (junk || d.temp) this.exhaust.push(uid);
     else this.discard.push(uid);
     this.clearChurnMark(uid);
@@ -1555,47 +1487,37 @@ export class Combat {
     if (!junk) {
       this.stats.churns++;
       if (this.combo) { this.combo.churned = true; if (this.phase === 'ACTIVE') { churnLog = { k: 'churn', drew: null }; this.combo.log.push(churnLog); } }
-      if (!this.relics.has('oiled_bearings')) {
-        if (this.phase === 'ACTIVE') this.combo.deadline = Math.max(this.t + 0.2, this.combo.deadline - 0.3);
-        else {
-          for (const e of this.aliveEnemies()) e.atb = Math.min(0.97, e.atb + 0.05);
-          this.emit({ type: 'atbPush', amount: 0.05 }); // shown on the enemy bars: Churning outside a combo costs time
-        }
-      }
       const inst = this.cards.get(uid);
       if (inst.graft === 'churnfed') { this.gainMomentum(1, 'Churnfed'); this.addGuard(2); }
       if (this.mutations.has('grinder')) {
         const t = this.rng.pick(this.aliveEnemies());
         if (t) this.dealDamage(t, 4, { src: 'V', tag: 'grinder' });
       }
-      if (this.adaptOn('churn_tax')) {
-        for (const e of this.aliveEnemies()) if (e.tier === 'boss') e.atb = Math.min(0.97, e.atb + 0.15);
-        this.emit({ type: 'atbPush', amount: 0.15, boss: true });
-      }
     }
     if (junk) this.progress.responseBattles = 1;
     this.emit({ type: 'churn', uid, slot, junk });
     this.refill(uid);
     const drew = this.hand[slot];
-    if (churnLog) {
+    if (churnLog && this.combo) {
       churnLog.drew = drew || null;
       if (drew && drew !== uid && this.phase === 'ACTIVE') this.combo.churnDraws.add(drew);
     } else if (!junk && !stranded && this.phase === 'PRE' && drew && drew !== uid) {
       this.churn.prepared = drew;
     }
     this.checkEnd();
+    this.autoFinish();
     return { ok: true };
   }
 
   canStash(uid) {
     if (this.phase === 'END') return false;
-    return this.hand.includes(uid) && this.reserve.length + this.pendingFromReserve() < this.reserveMax() && this.reserveLatchUntil <= this.t
+    return this.hand.includes(uid) && this.reserve.length + this.pendingFromReserve() < this.reserveMax()
       && !this.isLocked(uid) && this.categoryOf(uid) !== 'junk';
   }
 
   stash(uid) {
     if (!this.canStash(uid)) {
-      const text = this.reserveLatchUntil > this.t ? 'Reserve sealed' : this.reserve.length + this.pendingFromReserve() >= this.reserveMax() ? 'Reserve full' : 'Cannot stash';
+      const text = this.reserve.length + this.pendingFromReserve() >= this.reserveMax() ? 'Reserve full' : 'Cannot stash';
       this.emit({ type: 'reject', uid, reason: 'stash', text });
       return { ok: false, text };
     }
@@ -1606,6 +1528,7 @@ export class Combat {
     if (this.combo && this.phase === 'ACTIVE') this.combo.log.push({ k: 'stash' });
     this.emit({ type: 'stash', uid, slot });
     this.refill(uid); // the hand keeps six cards: the slot refills from the draw pile
+    this.autoFinish();
     return { ok: true };
   }
 
@@ -1621,7 +1544,6 @@ export class Combat {
     if (this.combo.deadline >= this.flowCap() - 0.01) return { ok: false, text: 'At the combo cap' };
     this.momentum -= cost;
     this.stats.momentumSpent += cost;
-    if (this.adaptOn('momentum_drain')) this.adaptProgress(cost);
     this.emit({ type: 'momentum', delta: -cost, why: 'Flow' });
     this.addFlow(this.flowSpendAmount(), 'buy');
     return { ok: true };
@@ -1632,7 +1554,6 @@ export class Combat {
     if (this.available() < RULES.MOMENTUM_COST) return { ok: false, text: 'Not enough Momentum' };
     this.momentum -= RULES.MOMENTUM_COST;
     this.stats.momentumSpent += RULES.MOMENTUM_COST;
-    if (this.adaptOn('momentum_drain')) this.adaptProgress(RULES.MOMENTUM_COST);
     this.emit({ type: 'momentum', delta: -RULES.MOMENTUM_COST, why: 'Guard' });
     this.addGuard(this.guardSpendAmount());
     this.emit({ type: 'act', who: 'V', anim: 'guard', card: 'Brace', role: 'momentum', big: false });
@@ -1655,37 +1576,44 @@ export class Combat {
     for (const e of c.cards) if (this.cards.get(e.uid).graft === 'ledger') ledger += 3;
     const top = len ? Math.max(...c.cards.map((e) => e.rank)) : 0; // the chain's highest rank (segments restart at 0)
     let amt = 4 + 3 * len + top + (c.cashPerCard || 0) * len + ledger;
-    let pct = 1 + (c.cashPct || 0) + (this.relics.has('riveted_ledger') ? 0.3 : 0) + (this.mutations.has('quick_exit') ? 0.3 : 0);
-    const quick = this.flowLeft() >= RULES.QUICK_CASH_LEFT;
-    if (quick) pct += 0.25;
-    if (this.adaptOn('payout_audit')) pct *= 0.6;
-    if (this.payoutSealUntil && this.payoutSealUntil > this.t) pct *= 0.5;
-    return { amount: Math.round(amt * pct * scale), quick, guard: Math.round(2 * len * scale) };
+    const pct = 1 + (c.cashPct || 0) + (this.relics.has('riveted_ledger') ? 0.3 : 0) + (this.mutations.has('quick_exit') ? 0.3 : 0);
+    return { amount: Math.round(amt * pct * scale) };
   }
 
   payout(scale, endsChain = false) {
     const c = this.combo;
     if (!c) return;
-    const p = this.payoutAmount(scale);
-    const tgt = this.currentTarget();
-    c.quick = p.quick;
-    c.payout = p.amount;
-    this.emit({ type: 'cashout', amount: p.amount, quick: p.quick, scale, who: c.owner });
-    if (tgt && endsChain && p.amount > 0) this.progress.cashouts = (this.progress.cashouts || 0) + 1;
-    if (tgt) this.dealDamage(tgt, p.amount, { src: c.owner, tag: 'cashout', pierce: false, cashout: true });
-    this.addGuard(p.guard);
-    if (p.quick && this.mutations.has('quick_exit')) this.gainMomentum(2, 'Quick Cash');
+    const { amount } = this.payoutAmount(scale);
+    const target = this.currentTarget();
+    c.payout = amount;
+    this.emit({ type: 'cashout', amount, scale, who: c.owner });
+    if (target && endsChain && amount > 0) this.progress.cashouts = (this.progress.cashouts || 0) + 1;
+    if (target) this.dealDamage(target, amount, { src: c.owner, tag: 'cashout' });
+    if (endsChain && c.cards.length >= 3 && this.mutations.has('quick_exit')) this.gainMomentum(2, 'Quick Exit');
   }
 
-  finishCombo(type) {
+  finishCombo(type, automatic = false) {
     const c = this.combo;
     if (!c) return;
     if (type === 'forced' && this.lastIsArte()) type = 'perfect'; // the arte was the finish (spec §12.3)
+    // Finish the committed ending before publishing a lethal payout, including its EX discovery.
+    this.finishingCombo = true;
+    try {
+      this.resolveComboEnd(c, type, automatic);
+    } finally {
+      this.finishingCombo = false;
+      this.checkEnd();
+    }
+  }
+
+  resolveComboEnd(c, type, automatic) {
+    if (automatic) this.stats[{ cashout: 'autoCashouts', perfect: 'autoPerfects', single: 'autoSingles' }[type]]++;
     this.cancelChainCmds('end'); // chain commands that have not started are cancelled (spec §16)
     // the last segment closes: its hero recovers
     this.startRecovery(c.hero, RULES.RECOVER_SEGMENT + RULES.RECOVER_PER_CARD * c.segCards, 'segment');
     // Dead Drop stored echoes release on a Perfect or Cash Out
-    if (type !== 'forced' && c.stored.length) {
+    if (type === 'cashout') this.payout(1, true);
+    if ((type === 'perfect' || type === 'cashout') && c.stored.length) {
       const idx = c.cards.map((e, i) => [e.dmg, i]).sort((a, b) => b[0] - a[0])[0];
       for (const s of c.stored) if (idx && idx[0] > 0) this.echo(idx[1], s.mult, null);
     }
@@ -1715,14 +1643,9 @@ export class Combat {
         this.gainMomentum(1, 'Dividend');
         if (this.dividendScrap < 15) { this.dividendScrap += 3; this.scrapEarned += 3; }
       }
-    } else {
+    } else if (type === 'forced') {
       this.stats.forced++;
-      if (this.relics.has('long_fuse')) this.payout(0.5);
-      else if (this.available() > 0) {
-        const loss = Math.min(2, this.available());
-        this.momentum -= loss;
-        this.emit({ type: 'momentum', delta: -loss, why: 'Dropped' });
-      }
+      if (c.cards.length >= RULES.CASHOUT_MIN && this.relics.has('long_fuse')) this.payout(0.5);
     }
     this.evalRecipes(c, { kind: 'end', end: type });
     const summary = {
@@ -1737,7 +1660,7 @@ export class Combat {
     };
     // Progress uses resolved attacks and successful chain endings. It is transferred only
     // with the encounter outcome, so restarting a fight discards this evidence.
-    if (type !== 'forced') {
+    if (type === 'perfect' || type === 'cashout') {
       const last = c.cards[c.cards.length - 1];
       const end = c.cards.slice(-4);
       const add = (key, condition) => { if (condition) this.progress[key] = (this.progress[key] || 0) + 1; };
@@ -1755,9 +1678,7 @@ export class Combat {
       }
     }
     this.history.push(summary);
-    this.trackAdaptation(summary);
-    this.updateCitation(summary);
-    this.emit({ type: 'comboEnd', kind: type, len: summary.len, damage: c.damage, finisher, quick: !!c.quick, relays: c.relays, owners: c.owners.slice(), hero: c.hero });
+    this.emit({ type: 'comboEnd', kind: type, len: summary.len, damage: c.damage, finisher, automatic, relays: c.relays, owners: c.owners.slice(), hero: c.hero });
     this.combo = null;
     if (this.phase === 'END') return;
     this.phase = 'RECOVER';
@@ -1792,7 +1713,7 @@ export class Combat {
     hits.forEach((r, k) => {
       c.ex.add(r.id);
       const sum = { dmg: 0, guard: 0, heal: 0, momentum: 0, flow: 0, churn: 0, unlocked: 0, exposed: 0, counter: 0, cover: 0, echo: false };
-      const applied = this.phase !== 'END';
+      const applied = this.phase !== 'END' && this.hp > 0 && this.aliveEnemies().length > 0;
       if (applied) {
         const previous = this.presentationCue;
         this.presentationCue = { ...previous, recipe: r.id };
@@ -1813,15 +1734,12 @@ export class Combat {
     return hits;
   }
   // The bounded effects a recipe may use; each records what it actually changed in `sum`.
-  exApi(c, base, sum, entry = null) {
-    const live = () => this.phase !== 'END';
+  exApi(c, base, sum, entry) {
+    const live = () => this.phase !== 'END' && this.hp > 0 && this.aliveEnemies().length > 0;
     const pool = () => this.enemies.reduce((a, e) => a + Math.max(0, e.hp) + (e.alive ? Math.max(0, Math.floor(e.guard)) : 0), 0);
     const hit = (fn) => { if (!live()) return; const b = pool(); fn(); sum.dmg += Math.max(0, b - pool()); };
-    // EX damage goes through everything ordinary damage does (Guard, Weak, Exposed, Parry, citations,
-    // boss adaptations): it carries the suit of the card that completed the recipe for the Suit Filters
-    const suit = entry ? entry.variant : null;
-    const one = (n) => hit(() => { const t = this.currentTarget(); if (t && n > 0) this.dealDamage(t, n, { src: c.hero, tag: 'ex', suit }); });
-    const all = (n) => hit(() => { for (const t of this.aliveEnemies()) { if (!live()) break; if (n > 0) this.dealDamage(t, n, { src: c.hero, tag: 'ex', all: true, suit }); } });
+    const one = (n) => hit(() => { const t = this.currentTarget(); if (t && n > 0) this.dealDamage(t, n, { src: c.hero, tag: 'ex' }); });
+    const all = (n) => hit(() => { for (const t of this.aliveEnemies()) { if (!live()) break; if (n > 0) this.dealDamage(t, n, { src: c.hero, tag: 'ex', all: true }); } });
     const share = (pct, min) => Math.max(min, Math.round(pct * base));
     return {
       base,
@@ -1834,7 +1752,7 @@ export class Combat {
       guard: (n) => { if (!live()) return; const b = Math.floor(this.guard); this.addGuard(n); sum.guard += Math.floor(this.guard) - b; },
       heal: (n) => { if (!live()) return; const b = this.hp; this.healParty(n); sum.heal += this.hp - b; },
       momentum: (n) => { if (!live()) return; const b = this.momentum; this.gainMomentum(n, 'EX'); sum.momentum += this.momentum - b; },
-      // Flow only within the running chain and its counted cap (Flow Clamp halves it, as for cards)
+      // Flow only within the running chain and its counted cap
       flow: (sec) => { if (!live() || this.combo !== c) return; const b = c.deadline; this.addFlow(sec); sum.flow += Math.max(0, c.deadline - b); },
       churn: (n) => { if (!live()) return; const b = this.churn.charges; this.gainChurn(n); sum.churn += Math.max(0, this.churn.charges - b); },
       expose: (sec) => { if (!live()) return; const t = this.currentTarget(); if (t) { t.st.exposed = Math.max(t.st.exposed || 0, sec); sum.exposed = sec; this.emit({ type: 'status', uid: t.uid, kind: 'exposed' }); } },
@@ -1848,44 +1766,6 @@ export class Combat {
     };
   }
 
-  trackAdaptation(s) {
-    const a = this.adapt;
-    if (!a || a.broken) return;
-    switch (a.id) {
-      case 'long_chain': if (s.type !== 'forced' && s.len <= 4) this.adaptProgress(1); break;
-      case 'payout_audit': if (s.type === 'perfect') this.adaptProgress(1); break;
-      case 'churn_tax': if (s.type !== 'forced' && !s.churned) this.adaptProgress(1); break;
-      case 'relay_jam': if (s.type === 'perfect' && s.relays <= 1) this.adaptProgress(1); break;
-      case 'flow_clamp': if (s.type === 'perfect' && s.duration < 6) this.adaptProgress(1); break; // prototype (was 3.5s, before the longer Flow)
-      default: break;
-    }
-  }
-
-  // ── Protocol Auditor / Core citation system ──
-  auditPatterns(e) {
-    if (this.relics.has('auditor_seal')) { this.emit({ type: 'banner', text: 'AUDIT BLOCKED', sub: { k: '{r}', p: { r: { relic: 'auditor_seal' } } }, tone: 'good' }); return; }
-    const h = this.history;
-    if (h.length < 2) { this.emit({ type: 'banner', text: 'AUDIT: INSUFFICIENT DATA', sub: 'No citation issued', tone: 'info' }); return; }
-    const a = h[h.length - 1], b = h[h.length - 2];
-    let reason = null;
-    if (a.openerStrength && a.openerStrength === b.openerStrength) reason = { kind: 'strength', value: a.openerStrength };
-    else if (a.closerId && a.closerId === b.closerId) reason = { kind: 'closer', value: a.closerId };
-    if (!reason) { this.emit({ type: 'banner', text: 'AUDIT PASSED', sub: 'Your patterns varied', tone: 'good' }); return; }
-    this.citation = reason;
-    this.stats.interference++;
-    const sub = reason.kind === 'strength' ? { 1: 'Started with a Weak attack twice: -40% damage until you vary', 2: 'Started with a Medium attack twice: -40% damage until you vary', 3: 'Started with a Strong attack twice: -40% damage until you vary' }[reason.value] : 'Same arte finished twice: -40% damage until you vary';
-    this.emit({ type: 'banner', text: 'CITATION ISSUED', sub, tone: 'bad' });
-    if (e.flags.strict) this.hitAll(e, this.edmg(e, 10));
-  }
-  updateCitation(s) {
-    if (!this.citation) return;
-    const r = this.citation;
-    const varied = r.kind === 'strength' ? s.openerStrength !== r.value : s.closerId !== r.value;
-    if (varied) {
-      this.citation = null;
-      this.emit({ type: 'banner', text: 'CITATION CLEARED', sub: 'Pattern varied', tone: 'good' });
-    }
-  }
   lastEndingsRepeat() {
     const h = this.history;
     if (h.length < 2) return false;
@@ -1908,15 +1788,7 @@ export class Combat {
     if (o.src && this.member(o.src) && this.member(o.src).st.weak > this.t) a *= 0.75;
     if (this.mutations.has('glass_cannon')) a *= 1.25;
     if (this.mutations.has('overpressure_valve') && this.momentum >= 10) a *= 1.25;
-    if (this.prep.dmgMult) a *= this.prep.dmgMult;
     if (o.arte && this.relics.has('kettle_drum') && this.combo && this.combo.cards.length >= 5) a *= 1.25;
-    if (this.citation && !o.cashout) a *= 0.6;
-    // a card's suit, or (EX Combo damage) the suit of the card that completed the recipe
-    const suit = o.entry ? o.entry.variant : o.suit || null;
-    if (suit && this.adapt && !this.adapt.broken) {
-      if (this.adaptOn('suit_filter_A') && suit === 'A') a *= 0.7;
-      if (this.adaptOn('suit_filter_B') && suit === 'B') a *= 0.7;
-    }
     if ((e.st.exposed || 0) > 0) a *= 1.3;
     if (o.arte && e.st.mark > 0) { a *= 1.5; e.st.mark = 0; }
     if (o.pierce && e.flags.pierceVuln) a *= 2;
@@ -1926,6 +1798,7 @@ export class Combat {
       blocked = Math.min(Math.floor(e.guard), a);
       e.guard -= blocked;
       a -= blocked;
+      if (blocked > 0 && e.guard < 1 && e.tier === 'boss' && o.src) this.progress.bossGuardBreak = 1;
     }
     e.hp -= a;
     const total = a + blocked;
@@ -1933,8 +1806,6 @@ export class Combat {
     if (o.entry) o.entry.dmg += total;
     this.stats.damage += a;
     this.stats.maxHit = Math.max(this.stats.maxHit, total);
-    if (this.disruptedCount() > 0 && this.adaptOn('lock_harden')) this.adaptProgress(total);
-    if (o.arte && this.adaptOn('guard_pierce') && !o.echo) this.adaptProgress(total);
     this.emit({ type: 'hit', uid: e.uid, amount: a, blocked, by: o.src || null, big: !!o.arte, echo: !!o.echo, tag: o.tag || null, all: !!o.all, hit: o.hit || 0, pierce: !!o.pierce });
     // parry reflection
     if ((e.st.parry || 0) > 0 && o.src && this.member(o.src) && !o.counter && total > 0) {
@@ -2018,7 +1889,6 @@ export class Combat {
   absorb(e, a, o) {
     if (o.pierce || o.reflect || o.self || this.guard < 1 || a <= 0) return 0;
     let usable = Math.floor(this.guard);
-    if (e && e.tier === 'boss' && this.adaptOn('guard_pierce')) usable = Math.floor(usable / 2);
     const blocked = Math.min(usable, a);
     this.guard -= blocked;
     this.stats.guardAbsorbed += blocked;
@@ -2097,7 +1967,7 @@ export class Combat {
     const def = ENEMIES[id];
     const lvl = Math.max(0, this.act - def.act);
     const scale = 1 + 0.4 * lvl;
-    let hp = Math.round(def.hp * hpMult * scale * (this.prep.bossHpMult && def.tier === 'boss' ? this.prep.bossHpMult : 1));
+    let hp = Math.round(def.hp * hpMult * scale);
     if (this.tutorial) hp = Math.round(hp * 0.8);
     const e = {
       uid: `e${++this.uidCounter}`, id, lvl, name: def.name + (lvl > 0 ? ' Mk' + (lvl + 1) : ''), tier: def.tier, hp, maxHp: hp, guard: 0,
@@ -2182,7 +2052,6 @@ export class Combat {
 
   lockCards(e, n, filter) {
     let dur = RULES.LOCK_DURATION;
-    if (e && e.tier === 'boss' && this.adaptOn('lock_harden')) dur = 4.5;
     if (this.relics.has('grease_trap')) dur *= 0.5;
     if (this.relics.has('breach_clamp')) dur -= 1;
     if (this.relics.has('regent_mainspring')) dur -= 1;
@@ -2210,71 +2079,14 @@ export class Combat {
     }
   }
 
-  scrambleCards(e, n, mode) {
-    // only basic attacks and artes have a rank and suit to scramble
-    const cands = this.rng.shuffle(this.hand.filter((u) => u && isOffensive(this.def(u)) && this.cards.get(u).graft !== 'anchored')).slice(0, n);
+  scrambleCards(e, n) {
+    const cands = this.rng.shuffle(this.hand.filter((uid) => uid && isOffensive(this.def(uid)) &&
+      this.cards.get(uid).graft !== 'anchored')).slice(0, n);
     if (!cands.length) return 0;
-    for (const u of cands) {
-      const m = { until: this.t + RULES.SCRAMBLE_DURATION, flip: false, rankDelta: 0, source: e ? e.id : null };
-      if (mode === 'suit' || mode === 'both') m.flip = true;
-      if (mode === 'rank' || mode === 'both') m.rankDelta = this.rng.pick([-2, -1, 1, 2]);
-      if (mode === 'rankup') { m.rankDelta = 2; m.until = this.t + 6; }
-      this.temp[u] = m;
-    }
-    this.emit({ type: 'scramble', uids: cands, source: e ? e.id : null, mode });
+    for (const uid of cands) this.temp[uid] = { until: this.t + RULES.SCRAMBLE_DURATION, source: e?.id || null };
+    this.emit({ type: 'scramble', uids: cands, source: e?.id || null });
     this.noteInterference();
     return cands.length;
-  }
-
-  jamSlot(e, dur) {
-    const free = [];
-    for (let i = 0; i < RULES.HAND; i++) if (!this.slotJammed(i) && !this.heldSlots.has(i) && !(this.hand[i] && this.isLocked(this.hand[i]))) free.push(i);
-    if (!free.length) return;
-    const i = this.rng.pick(free);
-    if (this.hand[i]) this.tuck(i);
-    this.jams[i] = { until: this.t + dur, source: e ? e.id : null };
-    this.emit({ type: 'jam', slot: i, dur, source: e ? e.id : null });
-    this.noteInterference();
-  }
-
-  snareChurn(e, dur, drain) {
-    const before = this.churn.charges;
-    this.churn.charges = Math.max(0, this.churn.charges - drain);
-    if (dur) this.churnJamUntil = Math.max(this.churnJamUntil, this.t + dur);
-    this.emit({ type: 'snare', drained: before - this.churn.charges, dur, source: e ? e.id : null });
-    this.noteInterference();
-  }
-
-  latchReserve(e) {
-    if (this.reserve.length) {
-      const u = this.reserve.pop();
-      this.draw.unshift(u);
-      this.emit({ type: 'latch', uid: u, source: e ? e.id : null });
-    } else {
-      this.reserveLatchUntil = Math.max(this.reserveLatchUntil, this.t + 5);
-      this.emit({ type: 'latch', uid: null, dur: 5, source: e ? e.id : null });
-    }
-    this.noteInterference();
-  }
-
-  // Flow the enemies winding up a Flow theft would take from the running combo (the Flow bar shows it
-  // in red): drain intents tagged with `flow`, from 55% ATB, never more than drainFlow would remove.
-  imminentDrain() {
-    if (!this.combo) return 0;
-    let sec = 0;
-    for (const e of this.enemies) {
-      const it = e.alive && e.intent;
-      if (!it || it.kind !== 'drain' || e.atb < 0.55) continue;
-      if (this.trait === 'BLACKOUT' && e.atb < 0.75) continue;
-      sec += (ENEMIES[e.id].intents[it.key] || {}).flow || 0;
-    }
-    return Math.max(0, Math.min(sec, this.flowLeft() - 0.5));
-  }
-  drainFlow(e, sec) {
-    if (!this.combo) return;
-    this.combo.deadline = Math.max(this.t + 0.5, this.combo.deadline - sec); // never below 0.5s (spec §17)
-    this.emit({ type: 'drain', amount: sec, source: e ? e.id : null });
-    this.noteInterference();
   }
 
   addGlitch(e, n) {
@@ -2289,33 +2101,6 @@ export class Combat {
     this.noteInterference();
   }
 
-  bleedContext(e) {
-    if (this.combo) {
-      this.combo.variant = this.rng.pick(['A', 'B']);
-      this.combo.rank = Math.min(8, this.combo.rank + 1);
-      this.emit({ type: 'bleed', variant: this.combo.variant, rank: this.combo.rank, source: e.id });
-      this.noteInterference();
-    } else this.scrambleCards(e, 3, 'both');
-  }
-
-  coreCounter(e, it) {
-    const arch = this.profileArch;
-    const tgt = it.target;
-    switch (arch) {
-      case 'ladder': if (this.combo) this.drainFlow(e, 1.5); else this.lockCards(e, 2); break;
-      case 'cashout': this.payoutSealUntil = this.t + 8; this.emit({ type: 'banner', text: 'PAYOUT SEALED', sub: 'Cash Out halved for 8s', tone: 'bad' }); this.hitAll(e, this.edmg(e, 6)); break;
-      case 'guard': this.hitParty(e, tgt, this.edmg(e, 14), { pierce: true }); break;
-      case 'churn': this.snareChurn(e, 3, 1); this.hitParty(e, tgt, this.edmg(e, 8)); break;
-      case 'variantA': case 'variantB': this.scrambleCards(e, 3, 'suit'); this.hitParty(e, tgt, this.edmg(e, 6)); break;
-      case 'relay': this.lockCards(e, 2); this.hitParty(e, tgt, this.edmg(e, 6)); break;
-      case 'momentum': { const n = this.available(); this.momentum -= n; this.emit({ type: 'momentum', delta: -n, why: 'Siphoned' }); this.hitAll(e, this.edmg(e, 4 + n)); break; }
-      case 'flow': if (this.combo) this.drainFlow(e, 1.5); else this.hitAll(e, this.edmg(e, 8)); break;
-      case 'reserve': this.latchReserve(e); break;
-      case 'interference': this.lockCards(e, 2); this.scrambleCards(e, 2, 'both'); break;
-      default: this.hitAll(e, this.edmg(e, 10));
-    }
-  }
-
   enemyAct(e) {
     const def = ENEMIES[e.id];
     const it = e.intent;
@@ -2325,19 +2110,11 @@ export class Combat {
     if (e.flags.rootAccess && this.phase !== 'END') this.addGlitch(e, 1);
     if (this.trait === 'STATIC' && this.phase !== 'END' && it.kind !== 'lock' && this.rng.chance(0.25)) this.lockCards(e, 1);
     if (e.tier === 'boss' && this.phase !== 'END') {
-      if (this.adaptOn('momentum_drain') && this.available() > 0) {
-        const n = Math.min(2, this.available());
-        this.momentum -= n;
-        this.emit({ type: 'momentum', delta: -n, why: 'Siphon' });
-      }
-      if (this.adaptOn('reserve_seal')) this.reserveLatchUntil = Math.max(this.reserveLatchUntil, this.t + 3);
       if (e.flags.regenGuard) this.enemyGuard(e, 6);
     }
     e.actCount++;
     if (e.alive) this.chooseIntent(e);
-    // an enemy action may have changed what the queued commands rely on (The Corruptor's Context Bleed
-    // raises the chain's rank): waiting commands that no longer fit go back at once, never executing
-    if (this.phase !== 'END' && this.queue.length) { this.revalidateQueue(); this.abortEmptyChain(); }
+    this.autoFinish();
   }
 
   enemySpeed(e) {
@@ -2348,7 +2125,6 @@ export class Combat {
     if (this.trait === 'QUIET_CHANNEL') s *= 0.85;
     if (this.tutorial) s *= 0.6;
     if (this.opts.assist) s *= 0.75;
-    if (e.flags.prepHaste) s *= e.flags.prepHaste;
     return s;
   }
 
@@ -2385,7 +2161,10 @@ export class Combat {
         c.deadline += held;
         c.graceUsed += held;
       }
-      if (!this.executing && t >= c.deadline && !c.pendingEnd) this.requestEnd('forced');
+      if (!this.executing && t >= c.deadline && !c.pendingEnd) {
+        this.autoFinish();
+        if (this.combo === c) this.requestEnd('forced');
+      }
     }
     if (this.phase === 'RECOVER' && t >= this.breatherUntil) {
       this.phase = 'PRE';
@@ -2413,10 +2192,6 @@ export class Combat {
         this.emit({ type: 'unscramble', uid });
       }
     }
-    let jamEnded = false;
-    for (const k of Object.keys(this.jams)) if (this.jams[k].until <= t) { delete this.jams[k]; jamEnded = true; this.emit({ type: 'unjam', slot: +k }); }
-    if (jamEnded) this.refill();
-
     // guard decay
     if (this.guard > 0 && t > this.guardHoldUntil && t - this.lastGuardT > RULES.GUARD_DECAY_DELAY) {
       let rate = RULES.GUARD_DECAY_RATE;
@@ -2478,7 +2253,7 @@ export class Combat {
   }
 
   checkEnd() {
-    if (this.phase === 'END') return;
+    if (this.phase === 'END' || this.finishingCombo) return;
     let victory = null;
     if (this.hp <= 0) victory = false;
     else if (this.enemies.every((e) => !e.alive)) victory = true;
@@ -2511,7 +2286,7 @@ export class Combat {
       hp: Math.max(0, Math.round(this.hp)),
       maxHp: this.maxHp,
       stats: this.stats,
-      progress: { ...this.progress, ...(this.adapt?.broken ? { adaptBreak: 1 } : {}) },
+      progress: { ...this.progress },
       scrapBonus: this.scrapEarned,
       enemies: this.enemies.map((e) => e.id),
       exFound: [...this.exFound],

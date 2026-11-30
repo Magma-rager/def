@@ -7,7 +7,7 @@ import { AudioEngine } from './audio/audio.js';
 import { CARDS } from './data/cards.js';
 import { RELICS } from './data/relics.js';
 import {
-  t, msg, LANGS, lang, setLang, detectLang, block, line, sceneLines as sceneText, cardName, categoryPlural, relicName, relicText,
+  t, msg, LANGS, lang, setLang, block, line, sceneLines as sceneText, cardName, categoryPlural, relicName, relicText,
   rarityName, graftName, graftText, heroRole, ownerName,
 } from './i18n/index.js';
 import { ICON_PATHS } from './render/icons.js';
@@ -39,7 +39,7 @@ class App {
     this.desktop = window.signalBreakDesktop || null;
     this.settings = Save.loadSettings();
     this.keys = bindingsWith(this.settings.bindings);
-    setLang(this.settings.lang || detectLang(typeof navigator !== 'undefined' ? navigator.languages || [navigator.language] : []));
+    setLang(this.settings.lang || 'en');
     this.meta = Save.loadMeta();
     if (!this.meta.tut) this.meta.tut = {};
     // players who finished the earlier tutorial keep its lessons marked as learned (src/ui/lessons.js)
@@ -373,6 +373,7 @@ class App {
   start() {
     this.preloadFonts();
     this.show(S.titleScreen);
+    if (this.desktop) S.startupBrand(this);
     this.desktop?.onCloseRequested(() => this.requestDesktopQuit());
   }
 
@@ -638,16 +639,13 @@ class App {
     this.info(relicName(id), `${relicText(id)} (${rarityName(RELICS[id].rarity)})`);
   }
 
-  cardDetail(inst, chk) {
+  cardDetail(inst) {
     const def = CARDS[inst.id];
-    const status = chk ? (chk.ok ? t('Playable now') : msg(chk.text)) : '';
     const close = this.modal(h('div', { class: 'panel card-detail' },
       h('div', { class: 'cd-card' }, cardEl(inst, { static: true })),
       h('div', { class: 'cd-text' },
         h('h2', {}, cardName(def.id) + (inst.up ? '+' : '')),
         h('p', { html: cardTooltip(inst) }),
-        status ? h('p', { class: chk.ok ? 'good' : 'bad' }, status) : null,
-        chk ? h('p', { class: 'dim small' }, this.desktop ? t('Click to play. Right-click for card actions.') : t('Tap: play · Swipe down: Churn · Swipe up: Reserve')) : null,
         btn(t('Close'), () => close(), 'primary'))), { dismiss: true });
   }
 
@@ -798,15 +796,15 @@ class App {
       h('h2', {}, t('How to Relay')),
       sec('hand', 'The hand', 'Your three heroes — <b>Hessa</b> (Vanguard), <b>Corvin</b> (Channeler) and <b>Pin</b> (Striker) — share one deck and one hand of <b>six cards</b>. The hand stays as it is: only the card you play (or Churn) is replaced, from the top of the deck. <b>NEXT CARD</b>, beside the hand, is the card you will draw next. Enemies act in real time: their ATB bar fills and they execute the intent shown in their bubble. Two enemies never act in the same moment.'),
       sec('target', 'Targets', 'Your attacks hit the enemy in <b>gold brackets</b>, labeled TARGET; its name is also on the ⌖ button above your hand. <b>Tap an enemy</b> (or that button) to switch. If your target falls, the next enemy is chosen and labeled NEW TARGET. A <b>red ring</b> under a hero, with ▼ and a number by their name, shows who an enemy is about to hit and for how much. <b>Hold an enemy</b> to read its next move, with the damage each hero would take after Defense (the battle pauses while you read).'),
-      sec('party', 'Party HP, Defense, Cover', 'The three heroes share <b>one HP bar</b> (top left); the battle is lost only when it reaches 0, and no hero is ever knocked out. Each hero has a <b>Defense</b> % (the shield on their name plate) that reduces hits aimed at them: <b>Hessa 30%</b>, <b>Pin 15%</b>, <b>Corvin 0%</b>. Shared <b>Guard</b> absorbs what is left. An attack on every hero is reduced by each one\'s own Defense, and Guard absorbs it once. When Hessa plays a <b>Guard</b> card she <b>covers</b> the party for 4s: hits aimed at Corvin or Pin land on her instead (the COVER badge over her shows the time left).'),
+      sec('party', 'Party HP, Defense, Cover', 'The three heroes share <b>one HP bar</b> (shown above the battlefield or with desktop combat controls); the battle is lost only when it reaches 0, and no hero is ever knocked out. Each hero has a <b>Defense</b> % (the shield on their name plate) that reduces hits aimed at them: <b>Hessa 30%</b>, <b>Pin 15%</b>, <b>Corvin 0%</b>. Shared <b>Guard</b> absorbs what is left. An attack on every hero is reduced by each one\'s own Defense, and Guard absorbs it once. When Hessa plays a <b>Guard</b> card she <b>covers</b> the party for 4s: hits aimed at Corvin or Pin land on her instead (the COVER badge over her shows the time left).'),
       sec('sequence', 'Basic attacks, Artes, items', '<b>Standard attacks ◇</b> deal damage. <b>Specialized attacks ✦</b> add a tactical effect. Any hero can use either. Start at rank 1, 2 or 3 and play higher ranks. <b>Artes ★</b> belong to one hero and cost Momentum. They need at least one basic attack in that hero’s part of the combo. <b>Repair Kit ▣</b> heals shared HP. Tap the kit, then choose any Ready hero. Items and support can act during someone else’s combo. The performer recovers for 2s.'),
       sec('queue', 'The queue and Recovery', 'Tapping a card <b>commits</b> it: it plays out over a moment (its effect lands mid-animation) and you can keep tapping cards meanwhile — up to three wait in order beside the combo (dashed chips), each leaving a placeholder in its hand slot. <b>Tap a waiting card</b> (chip or placeholder) to take it back; its Momentum is returned. A card that has started cannot be taken back. Momentum is spent when a card starts and gained when it lands, so an arte needs Momentum you already have. Each hero has a state on their button: Ready, Active (attacking), Acting, Committed (waiting to act) or <b>Recovering</b> — after their part of a combo (1.5s + 0.3s per card) or a support action (2s), shown by a bar. Enemies keep acting while heroes recover.'),
       sec('ranks', 'Ranks & suits', 'Within a combo every attack needs a <b>higher rank</b> than the last; skipping ranks is fine (Weak 1 → Strong 3 → arte 5). Suits never block a card. Exactly +1 rank is a <b>Step</b>; a different suit from the last card is a <b>Cross</b> (+1 Momentum); one card can be both. <b>EX</b> differs from A and B. For a bigger hit, Weak → Medium → Strong → Arte can activate <b>Straight Circuit</b>.'),
-      sec('flow', 'Flow', 'The first attack starts <b>5s of Flow</b>. Flow only counts down while you are choosing: it <b>holds while any command plays out</b>, and for a moment after the first card, after each Relay and after the new hero\'s first card. Each valid card refunds 1s when it lands (up to 5s per combo). A combo lasts at most 14s, not counting the holds. An enemy about to steal Flow shows the amount in red at the end of the bar. If Flow runs out after a basic attack the combo is <b>Dropped</b> (−2 Momentum; waiting cards return to your hand); after an arte it counts as a Perfect. Wrong cards cause a <b>Stumble</b> (−0.4s, −1 Momentum; three stumbles end the combo). After every combo comes a short <b>breather</b>: enemies wait. The optional <b>Tactical timing</b> setting slows enemies to 25% while you choose.'),
+      sec('flow', 'Flow', "The first attack starts Flow. It holds while commands execute and briefly after the opener and each Relay. Valid attacks refund time, within the combo cap. If time runs out after an Arte, the combo still ends as a Perfect. After a basic attack, you forfeit the payout if a legal continuation remained. Dimmed cards explain why they cannot be played. Tactical timing in Settings slows enemies while you choose."),
       sec('relay', 'Relay & Echo', 'During a combo, <b>tap another Ready hero</b> to queue a <b>Relay</b> (heroes who can take it show ⇄). When it runs, the attacking hero recovers and the new hero continues the <b>same combo</b>: ranks start again (open with a basic attack), everything else carries on — cards, damage, Steps, Crosses. A Relay gives +1 Momentum and the new hero\'s first attack +10% per Relay so far. Each hero joins a combo once, so a combo has at most three parts. Echo effects repeat earlier cards\' damage, Guard, healing and statuses at reduced power (never Flow, Momentum, rank changes, Relays or other Echoes). For <b>Tandem Signal</b>, Relay after an Arte and land the incoming hero’s first Arte in the same suit. Any basic can open their part.'),
-      sec('momentum', 'Momentum, Guard, Finish, Cash Out', '<b>Momentum</b> comes from basic attacks (Weak and Medium +1, Strong +2), Crosses, Perfect combos and cards. It pays for artes and some support, or buys <b>+1.5s Flow</b> or <b>+8 Guard</b> (3 each). Guard is shared by the party and fades slowly. Ending a combo with an arte is a <b>PERFECT</b> (+2 Momentum, +1 Churn charge): after an arte the button reads <b>FINISH</b>; the combo finishes by itself only when no higher arte is playable and every hero has already joined it. <b>CASH OUT</b> ends a combo of 2+ cards that ends with a basic attack for a payout (+25% if 2.5s+ Flow is left).'),
-      sec('churn', 'Churn & Reserve', '<b>Swipe a card down</b> to Churn it (uses a charge; charges refill over time; outside a combo it also nudges every enemy\'s ATB forward, and their bars flash). The last replacement prepared before a chain is marked. Play it as an attack in the next chain for +1 Momentum. <b>Swipe up</b> to stash it in Reserve (2 slots); Reserve cards can be played whenever they are legal. If nothing in your hand can be played before a combo, Churn is <b>free</b>. <b>Hold</b> a card to read it in full; the battle pauses while you read.'),
-      sec('interference', 'Interference', 'Enemies Lock cards (3s), Scramble ranks/suits, jam slots, snare Churn, latch your Reserve and steal Flow. Every effect shows its source and timer and always expires.'),
+      sec('momentum', 'Momentum, Guard, Finish, Cash Out', "Basic attacks, Crosses and Perfects generate Momentum. Spend it on Artes, support, +Flow or +Guard. After an Arte, FINISH gives +2 Momentum and a Churn charge. After 2+ attacks ending on a basic, CASH OUT deals payout damage. You can finish voluntarily. When no legal attack, useful rewind or Relay with a basic opener remains, the combo ends automatically. A lone basic ends without a payout."),
+      sec('churn', 'Churn & Reserve', "Swipe a card down to Churn it for a charge, even if it is Locked. Charges refill over time. Glitches and hands with nothing playable can Churn for free. A prepared replacement attack can earn +1 Momentum. Swipe up to put a card in Reserve. Play stored cards whenever they are legal."),
+      sec('interference', 'Interference', "Lock temporarily stops you from playing a card. You can still Churn it. Scramble changes suits for a few seconds. Churn Glitches for free to remove them from the battle."),
       h('div', { class: 'htp-sec htp-tips' }, h('h3', {}, t('All tutorial tips')),
         h('p', { class: 'dim' }, t('The tips appear once each, when they become useful in a battle. Settings → Replay tutorial hints shows them again.')),
         ...LESSONS.map((L) => { const [tl, bd] = block('lessons', L.key, [L.title, L.body]); return h('details', { class: 'htp-tip' }, h('summary', {}, tl), h('div', { html: this.inputInstructions(L.key, bd) })); })),
@@ -821,9 +819,9 @@ class App {
   inputInstructions(key, text) {
     if (!this.desktop) return text;
     if (key === 'target') return t('Click an enemy or the target button to switch. Right-click an enemy to inspect its intent and forecast damage. Red hero markers indicate incoming hits.');
-    if (key === 'churn') return t('Right-click a hand card or open its ⋯ menu. Churn replaces it with the next card. It costs a charge and may advance enemy ATB. If you cannot start a combo, Churn is free. The prepared replacement can earn +1 Momentum. The same menu stores or inspects the card.');
-    if (key === 'reserve') return t('Right-click a hand card and choose Reserve. Click a stored card or use {keys}. Your starting capacity is two and can expand to four.', { keys: [1,2,3,4].map((i) => this.keyLabel(`reserve${i}`)).join(' / ') });
-    if (key === 'glitch') return t('Glitch cards are unplayable. Right-click one and choose Churn to delete it for free.');
+    if (key === 'churn') return t('Right-click a hand card to Churn it, including Locked cards. Charges refill over time. If nothing is playable, Churn is free. The prepared replacement can earn +1 Momentum. Use ↑ to put a card in Reserve.');
+    if (key === 'reserve') return t('Use ↑ on a hand card to store it. Click a stored card or use {keys}. Capacity starts at two slots and can grow to four.', { keys: [1,2,3,4].map((i) => this.keyLabel(`reserve${i}`)).join(' / ') });
+    if (key === 'glitch') return t('Right-click an unplayable Glitch card to delete it for free.');
     return text.replace(/\bTapping\b/g, 'Clicking').replace(/\b(Tap|tap)\b/g, (_, word) => word === 'Tap' ? 'Click' : 'click')
       .replace(/\bHold an enemy\b/gu, 'Right-click an enemy').replace(/Коснитесь|коснитесь/gu, (word) => word[0] === 'К' ? 'Нажмите' : 'нажмите');
   }

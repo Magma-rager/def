@@ -6,7 +6,7 @@
 //
 // `match(x)` reads a compact record the engine keeps for the chain:
 //   x.c        the chain: cards[] (executed card entries), log[] (executed events in order), owners[],
-//              relays, quick (the Cash Out was a Quick Cash), payout (its damage)
+//              relays, payout (its damage)
 //   x.e        the card entry that just resolved (on: 'card'): { index, seg, owner, category, rank,
 //              strength (basic 1-3), variant, step, cross, fromReserve, disrupted, coverUp, spent }
 //   x.end      the ending (on: 'end'): 'perfect' | 'cashout' | 'forced'
@@ -170,12 +170,12 @@ export const RECIPES = [
   {
     id: 'quick_settlement', tier: 'accessible', priority: 60, on: 'end', tags: ['cashout'], kind: 'offense',
     name: 'Quick Settlement',
-    how: 'Change suit at least once (a Cross), then Cash Out the combo with 3 or more cards and 2.5s or more of Flow left (a Quick Cash).',
+    how: 'Change suit at least once (a Cross), then Cash Out the combo with 3 or more executed attacks.',
     effect: 'An extra 25% of the payout as damage and one Churn charge.',
-    hint: 'Switch suits, then take the money early, with time to spare.',
-    purpose: 'Makes a fast Cash Out a real alternative to the Perfect.',
+    hint: 'Switch suits during at least three attacks, then take the payout.',
+    purpose: 'Rewards an offensive sequence that trades its Arte for a payout.',
     seq: ['B', 'X', 'B', 'CASH'],
-    match: (x) => x.end === 'cashout' && x.c.cards.length >= 3 && !!x.c.quick && x.c.cards.some((e) => e.cross),
+    match: (x) => x.end === 'cashout' && x.c.cards.length >= 3 && x.c.cards.some((e) => e.cross),
     fx: (a) => { a.strikeFlat(Math.round(0.25 * (a.payout() || 0))); a.churn(1); },
   },
   {

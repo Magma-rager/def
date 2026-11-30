@@ -1,4 +1,12 @@
-# 0.2.13 combat refinement · development preview
+# SIGNAL//BREAK development previews
+
+## Combat and PC beta 0.2.20
+
+- An exhausted combo closes using its last executed attack. A lone basic ends without a payout. Two or more attacks ending on a basic automatically Cash Out. An Arte ending still gives a Perfect.
+- Invalid card attempts leave the battle unchanged. Churn replaces even Locked hand cards without costing Flow or advancing enemies. Cash Out pays damage based on the sequence without a timing bonus or automatic Guard.
+- Enemy hand interference consists of Lock, suit Scramble, and Glitch. Boss phases run fixed cycles. Scout Report exposes the boss briefly and delays its first action.
+- The desktop beta adds a skippable boot wordmark, direct right-click Churn, an independent Reserve button, clustered combat resources, and refinements to the title, map and rewards. New profiles start in English.
+- Run saves migrate to v9. Existing campaign progress, earned achievements and historical boss records carry forward.
 
 ## Windows candidate 0.2.19
 

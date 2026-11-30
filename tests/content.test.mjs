@@ -124,7 +124,7 @@ test('relics — Flow: Stopwatch Gear, Brass Metronome, Long Fuse', () => {
   const fused = drop(['long_fuse']), plain = drop([]);
   assert.equal(fused.lost, 0);
   assert.ok(fused.dmg > 0);
-  assert.equal(plain.lost, 2);
+  assert.equal(plain.lost, 0);
   assert.equal(plain.dmg, 0);
 });
 
@@ -211,9 +211,13 @@ test('relics — Churn and Reserve: Beta Badge, Churn Gear, Oiled Bearings, Spar
   c.churn.charges = 0; c.churn.regen = 0;
   advance(c, RULES.CHURN_REGEN / 1.3 + 0.1);
   assert.equal(c.churn.charges, 1, 'regenerates 30% faster');
-  // Oiled Bearings: no Flow cost in a combo, no ATB push outside one
-  const ob = (relics) => { const x = mk(['scrapline', 'rivet_jab', 'piston_strike'], ['piston_strike_b', 'scrapline_b'], { relics }); x.selectHero('V'); play(x, 'scrapline'); x.combo.graceUntil = 0; const d0 = x.combo.deadline - x.t; x.churnCard(uid(x, 'piston_strike')); return d0 - (x.combo.deadline - x.t); };
-  assert.ok(ob([]) > 0.25 && ob(['oiled_bearings']) < 0.05);
+  // Oiled Bearings refunds one spent charge per battle.
+  const ob = mk(['scrapline', 'rivet_jab', 'piston_strike'], ['piston_strike_b', 'scrapline_b'], { relics: ['oiled_bearings'] });
+  const charge = ob.churn.charges;
+  assert.ok(ob.churnCard(uid(ob, 'rivet_jab')).ok);
+  assert.equal(ob.churn.charges, charge);
+  assert.ok(ob.churnCard(uid(ob, 'piston_strike')).ok);
+  assert.equal(ob.churn.charges, charge - 1);
   c = mk(['hidden_ace', 'scrapline'], [], { relics: ['spare_pockets'] });
   assert.equal(c.reserveMax(), RULES.RESERVE + 1);
   const res = (relics) => { const x = mk(['scrapline', 'scrapline_b'], [], { relics }); x.stash(uid(x, 'scrapline')); x.selectHero('V'); const h0 = hp(x); assert.ok(x.commit(x.reserve[0]).ok); settle(x); return h0 - hp(x); };
@@ -249,7 +253,7 @@ test('relics — Interference: Breach Clamp, Grease Trap, Regent\'s Mainspring, 
 
 test('relics — Cash Out: Riveted Ledger, Junk Dividend', () => {
   const pay = (relics) => { const c = mk(['scrapline', 'rivet_jab', 'piston_strike'], [], { relics }); c.selectHero('V'); play(c, 'scrapline', 'rivet_jab', 'piston_strike'); const p = c.payoutAmount(1).amount; const m = c.momentum; c.finishOrCashOut(); settle(c); return { p, m: c.momentum - m, scrap: c.scrapEarned }; };
-  assert.ok(pay(['riveted_ledger']).p >= Math.round(pay([]).p * 1.3 / 1.25 * 1.0) - 2, 'payout +30%');
+  assert.ok(pay(['riveted_ledger']).p >= Math.round(pay([]).p * 1.3) - 2, 'payout +30%');
   const jd = pay(['junk_dividend']);
   assert.equal(jd.m - pay([]).m, 1);
   assert.equal(jd.scrap, 3);
@@ -292,6 +296,7 @@ test('Index Spring, Reclaim Circuit and Slip Case reward first executed uses, on
   assert.equal(c.nextCard(), 'c8');
   assert.ok(c.churnCard(uid(c, 'salvage')).ok);
   const m = c.momentum;
+  c.combo.deadline = c.t + 2; // below the cap, so Index Spring can grant its full refund
   play(c, 'pocket_gauge');
   assert.equal(c.combo.cards.at(-1).fromChurn, true);
   assert.equal(c.momentum, m + 3); // Basic, Cross and Index Spring
@@ -346,7 +351,7 @@ test('mutations — all twelve do what they say', () => {
   assert.equal(eh - e.hp, 5);
   const qe = (mutations) => { const x = mk(['scrapline', 'rivet_jab', 'piston_strike'], [], { mutations }); x.selectHero('V'); play(x, 'scrapline', 'rivet_jab', 'piston_strike'); const p = x.payoutAmount(1).amount; const m = x.momentum; x.finishOrCashOut(); settle(x); return { p, m: x.momentum - m }; };
   assert.equal(qe(['quick_exit']).p - qe([]).p,5,'Quick Exit adds 30% of the 16-point three-card payout');
-  assert.equal(qe(['quick_exit']).m - qe([]).m, 2, 'Quick Cash +2 Momentum');
+  assert.equal(qe(['quick_exit']).m - qe([]).m, 2, 'a 3-attack Cash Out adds 2 Momentum');
   c = mk(['scrapline', 'rivet_jab'], [], { mutations: ['signal_thief'], enemies: ['wire_jammer'] });
   const sm = c.momentum;
   c.lockCards(c.enemies[0], 1, (u) => c.def(u).id === 'scrapline');

@@ -152,23 +152,27 @@ test('new enemies use ally guard, repair and acceleration as forecast', () => {
   assert.equal(tow.enemies[0].intent.key, 'hook');
 });
 
-test('the Core counters Churn and Reserve without removing a full hand plan', () => {
+test('the Core runs the same terminal pattern across Churn and Reserve profiles', () => {
   const hand = ['scrapline','salvage','pocket_gauge','latchshield','scrapline_b','piston_strike'];
   const draw = ['rivet_jab','mend_circuit'];
-  const core = { act:3, enemies:['signalbreak_core'] };
-  const churner = fixture(hand, draw, { ...core, profileArch:'churn' });
-  const charges = churner.churn.charges;
-  churner.coreCounter(churner.enemies[0], { target:'V' });
-  assert.equal(churner.churn.charges,charges-1);
-  assert.equal(churner.churnJamUntil-churner.t,3);
-
-  const planner = fixture(hand, draw, { ...core, profileArch:'reserve' });
-  const kept = find(planner,'pocket_gauge');
-  assert.ok(planner.stash(kept).ok);
-  assert.ok(planner.stash(find(planner,'latchshield')).ok);
-  planner.coreCounter(planner.enemies[0], { target:'V' });
-  assert.deepEqual(planner.reserve,[kept]);
-  assert.ok(planner.verifyZones().ok);
+  const encounter = (profileArch) => {
+    const c = fixture(hand, draw, { act: 3, enemies: ['signalbreak_core'], profileArch });
+    c.stash(find(c, 'pocket_gauge'));
+    const e = c.enemies[0];
+    e.phase = 3;
+    c.chooseIntent(e);
+    const sequence = [];
+    for (let i = 0; i < 4; i++) {
+      sequence.push(e.intent.key);
+      c.enemyAct(e);
+    }
+    assert.equal(c.reserve.length, 1);
+    assert.equal(c.churn.charges, c.churnMax());
+    assert.ok(c.verifyZones().ok);
+    return sequence;
+  };
+  assert.deepEqual(encounter('reserve'), ['terminal', 'collapse', 'tempo', 'beam']);
+  assert.deepEqual(encounter('churn'), encounter('reserve'));
 });
 
 test('Hunt forecasts its actual high damage and updates when the party uses Guard', () => {

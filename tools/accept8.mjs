@@ -23,7 +23,7 @@
 //    player took, starter cards) in a known draw order, the hand is dealt from it, Momentum starts at
 //    8 and the enemies have more HP, so every scripted chain fits in one fight. The second node is
 //    chosen among normally generated non-locking encounters for the deterministic technique sequence;
-//  · the run is moved next to the Act I boss and that boss's adaptation is set to Payout Audit;
+//  · the run is moved next to the Act I boss to inspect its fixed combat pattern;
 //  · in Act II, a shop, a surgery and an event (Variant Press) are opened as the current node.
 // Everything after that is a tap; the checks read what the engine and the page recorded.
 import { createRequire } from 'node:module';
@@ -36,7 +36,6 @@ import { LESSON_KEYS } from '../src/ui/lessons.js';
 import { Run } from '../src/engine/run.js';
 import { Combat } from '../src/engine/combat.js';
 import { CARDS, ARCHETYPES, GRAFTS } from '../src/data/cards.js';
-import { ADAPTATIONS } from '../src/data/adaptations.js';
 import { RELICS } from '../src/data/relics.js';
 import { MUTATIONS } from '../src/data/mutations.js';
 import { RECIPES } from '../src/data/recipes.js';
@@ -655,55 +654,43 @@ await clickText('Continue'); await wait(500);
 const kept = await p.evaluate(() => window.__sb.run && window.__sb.run.d.deck.filter((c) => ['rethread', 'cache_hook', 'prism_cut', 'downshift', 'pressure_valve'].includes(c.id)).map((c) => c.id));
 check(10, 'The technique cards (and Pressure Valve) remain valid after a save and a reload', kept && ['rethread', 'cache_hook', 'prism_cut', 'downshift', 'pressure_valve'].every((id) => kept.includes(id)), kept && kept.join(', '));
 
-// ── Scenarios D and C: the Act I boss (Scrap Tyrant) with Payout Audit ──
+// ── Scenarios D and C: the Act I boss (Scrap Tyrant) and fixed encounter rules ──
 await skipDialogs();
-await p.evaluate((ad) => {
+await p.evaluate(() => {
   const r = window.__sb.run;
   const bn = r.d.map.nodes.find((n) => n.type === 'boss');
   r.d.position = r.d.map.nodes.find((n) => n.edges.includes(bn.id)).id;
   r.d.deck = ['scrapline', 'rivet_jab', 'scrapfall', 'scrapline', 'rivet_jab', 'piston_strike', 'scrapline', 'rivet_jab', 'scrapfall', 'scrapline', 'rivet_jab', 'scrapfall', 'scrapline', 'rivet_jab', 'scrapfall', 'scrapline', 'rivet_jab', 'piston_strike', 'mend_circuit', 'salvage', 'thermal_lance', 'bolt_volley'].map((id, i) => ({ uid: `bx${i}`, id, up: false }));
-  r.d.pending = { type: 'bossprep', nodeId: bn.id, bossId: r.d.bosses[1], introShown: true, ...r.bossAnalysis() };
-  r.d.pending.adaptation = { ...ad }; r.d.pending.arch = 'cashout';
+  r.d.pending = { type: 'bossprep', nodeId: bn.id, bossId: r.d.bosses[1], introShown: true };
   window.__sb.save(); window.__sb.route();
-}, ADAPTATIONS.cashout);
+});
 await skipDialogs();
 await shot('D-prep');
-const prepText = await p.evaluate(() => (document.querySelector('.bossprep') || {}).textContent || '');
+const prepChoices = await p.locator('.prep-plans .choice').count();
 await tapSel('.prep-plans .choice'); // Prepared · Brace Protocol
 await p.waitForFunction(() => window.__sb.battle && window.__sb.battle.combat, null, { timeout: 10000 });
 await p.evaluate(() => { const c = window.__sb.battle.combat; const ids = [...c.cards.keys()].sort((a, b) => +a.slice(2) - +b.slice(2)); c.hand = ids.slice(0, 6); c.draw = ids.slice(6); c.discard = []; c.momentum = 8; for (const e of c.enemies) { e.hp = e.maxHp = e.maxHp * 2; } window.__sb.battle.updateHud(true); });
 s = await settled();
-check(24, 'A boss encounter with a known adaptation (Scrap Tyrant, Payout Audit)', s && s.adapt && s.adapt.id === 'payout_audit', s && JSON.stringify(s.adapt));
-await shot('D-warning');
-check(25, 'Its warning is shown (preparation screen and the in-battle panel)', /Payout|Аудит|выплат/i.test(prepText + s.panel) && s.panel.length > 0, s.panel.slice(0, 120));
-// 26: a Cash Out under the audit pays 60%
+check(24, 'Boss preparation offers the three deterministic plans', prepChoices === 3);
+check(25, 'The encounter starts without an adaptation panel', s && !s.panel);
+await shot('D-fixed-boss');
 await tapHero('V');
 await play('scrapline', 'rivet_jab', 'piston_strike');
-const expect = await p.evaluate(() => { const c = window.__sb.battle.combat; return c.payoutAmount(1).amount; });
+const payoutBefore = await p.evaluate(() => ({ payout: window.__sb.battle.combat.cashOutPreview(), guard: window.__sb.battle.combat.stats.guardGained }));
 s = await finishChain();
-const paid1 = await p.evaluate(() => { const c = window.__sb.battle.combat; return c.history.at(-1); });
-check(26, 'The negative effect operates: a Cash Out payout is reduced', s.history.at(-1).type === 'cashout' && expect > 0, `payout under the audit: ${expect}`);
-// 27–29: three Perfect combos by taps
-const progress = [];
-for (let k = 0; k < 3; k++) {
-  const hero = ['V', 'V', 'V'][k];
-  await heroReady(hero, 20000);
-  await tapHero(hero);
-  await play('scrapline', 'rivet_jab', 'scrapfall');
-  s = await finishChain();
-  progress.push(`${s.adapt.progress}/${s.adapt.need} "${(s.panel.match(/\d+\/\d+/) || [''])[0]}"`);
-  if (k === 0) check(27, 'The actual counterplay: a Perfect combo (arte last, FINISH)', s.history.at(-1).type === 'perfect');
-  if (k === 0) check(28, 'The break-progress indicator advances on the battle screen', s.panel.includes('1/3'), progress[0]);
-}
-await shot('D-broken');
-check(29, 'The adaptation breaks after the third Perfect', s.adapt.broken === true, progress.join(' · '));
+const guardAfter = await p.evaluate(() => window.__sb.battle.combat.stats.guardGained);
+check(26, 'Voluntary Cash Out still deals a payout against the boss', s?.history.at(-1)?.type === 'cashout' && payoutBefore.payout > 0);
+check(27, 'Ordinary Cash Out does not generate Guard', payoutBefore.guard === guardAfter);
 await heroReady('V', 20000);
 await tapHero('V');
-await play('scrapline', 'rivet_jab');
-const full = await p.evaluate(() => window.__sb.battle.combat.payoutAmount(1).amount);
+await play('scrapline', 'rivet_jab', 'scrapfall');
 s = await finishChain();
-check(30, 'Its negative effect stops: the payout is no longer reduced', full > 0 && s.adapt.broken, `payout now ${full}`);
-void paid1;
+check(28, 'The Arte sequence still closes as a Perfect', s?.history.at(-1)?.type === 'perfect');
+check(29, 'The live boss exposes an ordinary intent and attack forecast', await p.evaluate(() => {
+  const boss = window.__sb.battle.combat.enemies[0];
+  return ['barrier','compactor','rubble','grind'].includes(boss.intent?.key);
+}));
+check(30, 'The revised boss battle preserves command and zone integrity', integrity(s));
 await botBattle(300000);
 const bossWon = await p.evaluate(() => window.__sb.run.d.bossesDefeated && window.__sb.run.d.bossesDefeated.length >= 1);
 check(31, 'The battle continues normally to victory', bossWon);

@@ -21,6 +21,27 @@ try {
   let p = await app.firstWindow();
   p.on('pageerror', e => errors.push(e.message));
   await p.locator('.title-menu').waitFor();
+  const skipIntro = p.getByRole('button', { name: 'Skip intro', exact: true });
+  await skipIntro.waitFor();
+  await p.screenshot({ path: path.join(out, 'startup.png') });
+  if (await skipIntro.isVisible()) await p.keyboard.press('Escape');
+  await p.locator('.startup-brand').waitFor({ state: 'detached' });
+  assert.equal(await p.locator('html').getAttribute('lang'), 'en');
+  for (const [width, height] of [[1280,720],[1366,768],[1920,1080],[2560,1440],[3440,1440]]) {
+    await p.setViewportSize({ width, height });
+    await p.evaluate(() => document.fonts.ready);
+    const fits = await p.locator('.title-inner').evaluate((panel) => {
+      const area = panel.getBoundingClientRect();
+      return Array.from(panel.querySelectorAll('.logo span')).every((segment) => {
+        const word = segment.getBoundingClientRect();
+        return word.left >= area.left && word.right <= area.right;
+      });
+    });
+    assert.ok(fits, `title contained at ${width} × ${height}`);
+  }
+  await p.setViewportSize({ width: 1180, height: 780 });
+  step('Startup skip, English default and title containment through ultrawide');
+
   assert.deepEqual(await p.evaluate(() => window.signalBreakDesktop.getDisplay()), { mode: 'windowed', resolution: 'auto', scale: 1 });
   step('Invalid persistent display preferences recover to safe defaults');
   await byText(p, 'Settings').click();
@@ -54,21 +75,28 @@ try {
   await p.waitForFunction(() => window.__sb.desktopInactive === false, null, { timeout: 6000 });
   const starter = () => p.evaluate(() => window.__sb.battle.combat.starter());
   await p.keyboard.press('KeyZ'); assert.equal(await starter(), 'C');
-  await p.locator('.battle .hand .card:not(.leaving)').first().click({ button: 'right' });
-  await p.locator('.card-actions').waitFor();
-  await p.keyboard.press('KeyE'); assert.equal(await starter(), 'C');
-  await p.locator('.card-actions').getByRole('button', { name: /^RESERVE ·/ }).click();
+  const firstSlot = p.locator('.battle .hand .slot').filter({ has: p.locator('.hand-store:not([disabled])') }).first();
+  await firstSlot.locator('.hand-store').click();
   assert.equal(await p.evaluate(() => window.__sb.battle.combat.reserve.length), 1);
-  await p.locator('.battle .hand .card:not(.leaving)').first().click({ button: 'right' });
-  await p.locator('.card-actions').getByRole('button', { name: /^CHURN ·/ }).click();
-  assert.ok(await p.evaluate(() => window.__sb.battle.combat.stats.churns > 0));
-  step('Remapped hero selection, modal shortcut guard and right-click Reserve/Churn');
+  const churnCount = () => p.evaluate(() => window.__sb.battle.combat.stats.churns);
+  const preChurn = await churnCount();
+  const card = firstSlot.locator('.card:not(.leaving)').first();
+  const bounds = await card.boundingBox();
+  assert.ok(bounds);
+  await p.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { button: 'right' });
+  assert.equal(await churnCount(), preChurn + 1);
+  assert.equal(await p.locator('.card-actions, .card-detail').count(), 0);
+  await p.keyboard.press('KeyI');
+  await p.locator('.enemy-detail').waitFor();
+  await p.keyboard.press('KeyE'); assert.equal(await starter(), 'C');
+  await p.locator('.enemy-detail .btn.primary').click();
+  step('Remapped hero selection, modal shortcut guard, dedicated Reserve and direct right-click Churn');
   // Fixture opens all four Reserve slots and fills them with actual card instances for each direct-key check.
   for (const [i, key] of [[2, 'Digit9'], [3, 'Digit0']]) {
     const uid = await p.evaluate((i) => {
       const b = window.__sb.battle, c = b.combat;
       if (c.combo) c.finishCombo('forced');
-      c.phase = 'PRE'; c.reserveLatchUntil = 0;
+      c.phase = 'PRE';
       for (const hero of Object.values(c.heroes)) hero.recoverUntil = 0;
       c.relics.add('spare_pockets'); c.mutations.add('deep_pockets');
       const cards = [...c.cards].filter(([, inst]) => c.def(inst.uid)?.id === 'scrapline' || c.categoryOf(inst.uid) === 'basic').slice(0, 4).map(([id]) => id);

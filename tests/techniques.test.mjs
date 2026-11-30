@@ -244,16 +244,18 @@ test('techniques never duplicate EX Combos: Straight Circuit once, and no recipe
   assert.equal(c.stats.exByRecipe.straight_circuit, 1);
 });
 
-test('a scrambled card in hand is judged with its scrambled rank, before and after a technique', () => {
+test('a suit-scrambled card keeps its rank when a technique rewinds the combo', () => {
   const c = fixed(['scrapline', 'rivet_jab', 'cache_hook', 'piston_strike', 'scrapfall'], ['scrapline_b'], { enemies: ['suit_scrambler'] });
   c.selectHero('V');
   play(c, 'scrapline', 'rivet_jab');
-  c.scrambleCards(c.enemies[0], 1, 'rank');
+  const before = new Map(c.hand.filter(Boolean).map((uid) => [uid, c.effRank(uid)]));
+  c.scrambleCards(c.enemies[0], 1);
   const scrambled = c.hand.find((u) => u && c.isScrambled(u));
   play(c, 'cache_hook');
   if (scrambled && c.hand.includes(scrambled)) {
     const chk = c.check(scrambled);
     const r = c.effRank(scrambled);
+    assert.equal(r, before.get(scrambled));
     if (c.def(scrambled).category !== 'support') assert.equal(chk.ok || chk.reason !== 'rank', r > c.proj().rank, 'legality follows the effective rank against the rewound projection');
   }
   integrity(c);

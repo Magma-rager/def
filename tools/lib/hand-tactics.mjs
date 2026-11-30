@@ -73,7 +73,7 @@ export function handTactic(c, build, P, busy) {
       return null;
     }
     const preview = c.nextCard();
-    if (preview && basic(preview) && c.effRank(preview) <= 2 && c.churn.charges > 0 && c.churnJamUntil <= c.t &&
+    if (preview && basic(preview) && c.effRank(preview) <= 2 && c.churn.charges > 0 && (c.churnJamUntil ?? 0) <= c.t &&
         (def(preview).tags.includes('churn') || !hand.some((uid) => basic(uid) && c.effRank(uid) === 1))) {
       const dead = hand.find((uid) => !c.isLocked(uid) && def(uid).category === 'arte' && !c.heroReady(def(uid).owner)) ||
         hand.find((uid) => !c.isLocked(uid) && def(uid).category === 'arte' && c.effRank(uid) >= 5 && !def(uid).tags.includes('churn'));

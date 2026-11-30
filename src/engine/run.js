@@ -6,9 +6,8 @@ import { RELICS, relicPool } from '../data/relics.js';
 import { ENEMIES, FORMATIONS, ELITES, BOSSES } from '../data/enemies.js';
 import { EVENTS, EVENT_MAP } from '../data/events.js';
 import { MUTATIONS, mutationPool } from '../data/mutations.js';
-import { ADAPTATIONS, adaptationApplies } from '../data/adaptations.js';
 import { TRAIT_IDS } from '../data/traits.js';
-import { PREPARED_PLANS, VOLATILE_OUTCOMES } from '../data/acts.js';
+import { PREPARED_PLANS } from '../data/acts.js';
 
 export const PARTY_BASE = { V: 46, C: 34, S: 38 };
 // The party shares one HP pool (save version 4, docs/COMBAT_SPEC.md §4.1): the three old pools added up, plus a bonus (prototype) that stands in
@@ -17,7 +16,7 @@ export const PARTY_BASE = { V: 46, C: 34, S: 38 };
 export const PARTY_HP_BONUS = 12;
 export const PARTY_MAX_HP = PARTY_BASE.V + PARTY_BASE.C + PARTY_BASE.S + PARTY_HP_BONUS;
 export const MAP_DEPTHS = 8; // depths 0..7, boss at depth 8
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 // Save version 5 (docs/COMBAT_SPEC.md §19): card ids of the old Opener/Converter/Closer catalogue that
 // Phase 4 withholds (they need Relays) become a converted card of the same hero and rarity; unknown ids
@@ -64,7 +63,7 @@ function migrate(obj) {
     obj.stats = { ...emptyStats(), ...(obj.stats || {}) };
     obj.version = 6;
   }
-  if (obj.version === 6 || obj.version === 7 || obj.version === 8) {
+  if (obj.version === 6 || obj.version === 7 || obj.version === 8 || obj.version === 9) {
     if (!Array.isArray(obj.exFound)) obj.exFound = [];
     obj.exFound = obj.exFound.filter((id) => typeof id === 'string');
     obj.stats = obj.stats || emptyStats();
@@ -88,6 +87,20 @@ function migrate(obj) {
     }
     obj.version = 8;
   }
+  if (obj.version === 8) {
+    // Preserve the graph and assigned encounters. Blackout becomes an unmodified node.
+    for (const n of obj.map?.nodes || []) if (n.trait === 'BLACKOUT') n.trait = null;
+    const pending = obj.pending;
+    if (pending) {
+      for (const key of ['adaptation', 'arch', 'profile', 'volatileId']) delete pending[key];
+      if (pending.prep) {
+        for (const key of ['scout', 'noAdapt', 'bossHaste', 'bossGuard', 'bossHpMult', 'dmgMult']) delete pending.prep[key];
+        if (pending.choice?.kind === 'volatile') delete pending.prep.startMomentum;
+        if (pending.choice?.planId === 'scout') pending.prep.bossExposed = 6;
+      }
+    }
+    obj.version = 9;
+  }
   return obj;
 }
 
@@ -104,16 +117,6 @@ export function emptyStats() {
   };
 }
 
-// Typical per-battle evidence at each act's boss: medians of ordinary simulated campaigns (tools/simulate.mjs
-// with SB_PROFILE_DUMP=1, docs/AUDIT.md Phase 8), with small floors where ordinary play does none of it.
-// long/cash/relay: per combo · guard/churn/mom/flow/reserve/interf: per battle · suit: share above 50%.
-export const EVIDENCE_TYPICAL = {
-  1: { long: 0.4, cash: 0.1, relay: 1.35, guard: 11.2, churn: 0.5, suit: 0.1, mom: 10.6, flow: 0.2, reserve: 0.15, interf: 1.0 },
-  2: { long: 0.3, cash: 0.12, relay: 1.0, guard: 26.5, churn: 0.5, suit: 0.1, mom: 18.6, flow: 0.2, reserve: 0.15, interf: 1.42 },
-  3: { long: 0.29, cash: 0.12, relay: 0.87, guard: 44.6, churn: 0.5, suit: 0.1, mom: 26.4, flow: 0.43, reserve: 0.15, interf: 1.5 },
-};
-export const EVIDENCE_MARGIN = 1.15;
-export const EVIDENCE_MIN = 0.6;
 
 export class Run {
   constructor(d) {
@@ -416,7 +419,7 @@ export class Run {
         this.d.pending = { type: 'battle', nodeId: id, kind: node.type };
         break;
       case 'boss':
-        this.d.pending = { type: 'bossprep', nodeId: id, bossId: this.d.bosses[this.d.act], ...this.bossAnalysis() };
+        this.d.pending = { type: 'bossprep', nodeId: id, bossId: this.d.bosses[this.d.act] };
         break;
       case 'event': {
         const ev = this.pickEvent(rng);
@@ -493,8 +496,6 @@ export class Run {
       dmgMult,
       prep,
       tutorial,
-      adaptation: isBoss && p.adaptation && !(p.prep && p.prep.noAdapt) ? p.adaptation : null,
-      profileArch: isBoss ? p.arch || null : null,
       depth: node.depth,
     };
   }
@@ -578,7 +579,7 @@ export class Run {
       const trophy = Object.keys(RELICS).find((id) => RELICS[id].boss === bossId && !this.d.relics.includes(id));
       relics = [...(trophy ? [trophy] : []), ...this.randomRelics(rng, trophy ? 2 : 3, ['rare', 'uncommon'])];
     }
-    else if (kind === 'elite' || (node.trait === 'BLACKOUT' && rng.chance(0.5))) relics = this.randomRelics(rng, 1);
+    else if (kind === 'elite') relics = this.randomRelics(rng, 1);
     return {
       type: 'reward', nodeId: node.id, boss: isBoss, scrap, scrapTaken: false, cards, cardTaken: false,
       relics, relicTaken: false, relicChoice: isBoss,
@@ -747,75 +748,15 @@ export class Run {
   }
 
   // ───────────────────────── boss preparation ─────────────────────────
-  // Boss evidence (Phase 8, docs/COMBAT_SPEC.md §29): what this run does clearly more than ordinary play
-  // at the same act. Each measure is compared with its typical value at this act's boss (EVIDENCE_TYPICAL,
-  // the median of ordinary simulated campaigns, docs/AUDIT.md); a score of 1 means 15% above typical.
-  // Before Phase 8 the thresholds were fixed numbers from before artes cost Momentum, so Momentum
-  // spending — which every deck now does — won almost every boss.
-  analyzeProfile() {
-    const S = this.d.stats;
-    const b = Math.max(1, S.battles);
-    const combos = Math.max(1, S.combos);
-    const T = EVIDENCE_TYPICAL[this.d.act] || EVIDENCE_TYPICAL[3];
-    const out = [];
-    // a habit at least near its typical level still counts when nothing stands out more (the boss adapts to the strongest)
-    const add = (arch, ok, value, typical, evidence) => { const score = ok ? value / (typical * EVIDENCE_MARGIN) : 0; if (score >= EVIDENCE_MIN) out.push({ arch, score, evidence }); };
-    if (S.combos >= 8) {
-      add('ladder', S.longCombos >= 4, S.longCombos / combos, T.long, { k: '{a} of {b} combos ran 5+ cards', p: { a: S.longCombos, b: S.combos } });
-      add('cashout', S.cashouts >= 5, S.cashouts / combos, T.cash, { k: '{a} of {b} combos ended in a Cash Out', p: { a: S.cashouts, b: S.combos } });
-      add('relay', S.relays >= 15, S.relays / combos, T.relay, { k: '{a} Relays across {b} combos', p: { a: S.relays, b: S.combos } });
-    }
-    add('guard', S.guardAbsorbed >= 50, S.guardGained / b, T.guard, { k: '{a} Guard raised, {b} damage absorbed', p: { a: S.guardGained, b: S.guardAbsorbed } });
-    add('churn', S.churns >= 12, S.churns / b, T.churn, { k: '{a} Churns over {b} battles', p: { a: S.churns, b: S.battles } });
-    const ab = S.variantPlays.A + S.variantPlays.B;
-    if (ab >= 30) {
-      const dom = S.variantPlays.A >= S.variantPlays.B ? 'A' : 'B';
-      const share = S.variantPlays[dom] / ab;
-      add(`variant${dom}`, true, share - 0.5, T.suit, { k: '{a}% of suited cards played were {s}', p: { a: Math.round(share * 100), s: dom } });
-    }
-    add('momentum', S.momentumSpent >= 25, S.momentumSpent / b, T.mom, { k: '{a} Momentum spent', p: { a: S.momentumSpent } });
-    add('flow', S.flowGained >= 5, S.flowGained / b, T.flow, { k: '{a}s of bonus Flow gained', p: { a: { n: S.flowGained, d: 1 } } });
-    add('reserve', S.reservePlays >= 6, S.reservePlays / b, T.reserve, { k: '{a} cards played from Reserve', p: { a: S.reservePlays } });
-    add('interference', S.interferencePayoffs >= 8, S.interferencePayoffs / b, T.interf, { k: '{a} interference-payoff cards played', p: { a: S.interferencePayoffs } });
-    return out.sort((a, b2) => b2.score - a.score);
-  }
-
-  bossAnalysis() {
-    // the strongest evidence whose counter this boss can actually apply (Hardened Locks needs a boss
-    // that Locks); the preparation screen lists that same evidence
-    const all = this.analyzeProfile();
-    const boss = ENEMIES[this.d.bosses[this.d.act]];
-    const profile = all.filter((x) => adaptationApplies(x.arch, boss));
-    const top = profile[0] || null;
-    const adaptation = top ? { ...ADAPTATIONS[top.arch] } : null;
-    const rng = this.rng('volatile', this.d.act);
-    const volatile = rng.pick(VOLATILE_OUTCOMES);
-    return { profile, arch: top ? top.arch : null, adaptation, volatileId: volatile.id, choice: null };
-  }
-
   chooseBossPrep(kind, planId) {
     const p = this.d.pending;
-    if (!p || p.type !== 'bossprep' || p.choice) return null;
-    let prep = {};
-    let rareCard = null;
-    if (kind === 'prepared') {
-      const plan = PREPARED_PLANS.find((x) => x.id === planId);
-      if (!plan) return null;
-      prep = { ...plan.prep };
-      if (plan.healPct) this.healPct(plan.healPct);
-    } else {
-      const v = VOLATILE_OUTCOMES.find((x) => x.id === p.volatileId);
-      prep = { ...v.prep };
-      if (v.partyDamagePct) this.hurt(this.d.maxHp * v.partyDamagePct);
-      if (v.rareCard) {
-        const pick = this.rng('volcard', this.d.act).pick(rewardPool().filter((c) => c.rarity === 'rare'));
-        this.addCard({ id: pick.id });
-        rareCard = pick.id;
-      }
-    }
-    p.choice = { kind, planId: planId || p.volatileId, rareCard };
-    p.prep = prep;
-    this.d.bossDecisions.push({ act: this.d.act, boss: p.bossId, prep: kind, planId: planId || p.volatileId, rareCard, adapt: p.adaptation && !prep.noAdapt ? p.arch : null, evidence: p.profile[0] ? p.profile[0].evidence : null, result: null });
+    if (!p || p.type !== 'bossprep' || p.choice || kind !== 'prepared') return null;
+    const plan = PREPARED_PLANS.find((x) => x.id === planId);
+    if (!plan) return null;
+    if (plan.healPct) this.healPct(plan.healPct);
+    p.choice = { kind, planId };
+    p.prep = { ...plan.prep };
+    this.d.bossDecisions.push({ act: this.d.act, boss: p.bossId, prep: kind, planId, result: null });
     p.type = 'battle';
     p.kind = 'boss';
     return p;
@@ -1157,4 +1098,4 @@ export class Run {
   }
 }
 
-export { ENEMIES, PREPARED_PLANS, VOLATILE_OUTCOMES };
+export { ENEMIES, PREPARED_PLANS };

@@ -7,6 +7,17 @@ Contents: 1 Goals · 2 Regression requirements · 3 Entities · 4 Party and shar
 
 ---
 
+## Combat and PC beta 0.2.20
+
+This section supersedes the older combat rules below where behavior changed. See the [0.2.20 notes](RELEASE_NOTES.md) for the corresponding interface changes.
+
+- Invalid card attempts leave the scheduler and resources unchanged. The hand and Reserve use the same legality rules as the command queue.
+- After all committed chain actions resolve and their slots refill, a chain continues only if the player can play an offensive card, use a legal rewind that enables one, or Relay to a Ready unused hero with a legal basic opener. A single basic closes with Recovery, a multi-card basic ending pays Cash Out, and an Arte ending earns Perfect. Players can still voluntarily finish. Flow expiration forfeits a basic payout unless Long Fuse applies, and never drains Momentum.
+- Churn retains charges, regeneration, free Glitch removal and prepared replacements. Locked cards can be Churned. Churn neither spends Flow nor advances enemies. The first charge spent each battle is refunded by Oiled Bearings.
+- Cash Out damage uses the executed sequence and card-specific bonuses. Ordinary payouts grant no Guard and receive no unused-Flow bonus. Quick Settlement uses at least three executed attacks, a Cross and Cash Out.
+- Enemy hand interference consists of temporary Lock, suit-only Scramble and Glitch. Bosses use their own phase patterns. The three deliberate preparation plans remain, including Scout Report with a delayed first action and opening Exposed.
+- Run saves migrate to v9 in place. Blackout becomes a neutral node. Temporary retired boss modifiers are removed, while spent HP, earned cards, historical boss records and earned achievements stay in the profile.
+
 ## 1. Goals
 
 - One shared party (Hessa, Corvin, Pin) that never loses a hero to low HP, with targeting still mattering through individual Defense.

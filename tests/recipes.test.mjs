@@ -382,11 +382,10 @@ test('Interference Reversal lifts every Lock still on the hand', () => {
   assert.equal(c.ex[0].sum.unlocked, 1);
 });
 
-test('Quick Settlement: a Cross, then a Quick Cash Out of 3+ cards; no Cross, two cards or a slow Cash Out do not count', () => {
+test('Quick Settlement: a Cross, then a Cash Out of 3+ attacks, independent of remaining Flow', () => {
   const c = fixed(['scrapline', 'hotwire', 'piston_strike', 'scrapfall']);
   c.selectHero('V');
   play(c, 'scrapline', 'hotwire', 'piston_strike'); // A, B, A: two Crosses
-  assert.ok(c.flowLeft() >= RULES.QUICK_CASH_LEFT);
   assert.ok(c.finishOrCashOut().ok);
   settle(c);
   assert.deepEqual(exIds(c), ['quick_settlement']);
@@ -404,7 +403,7 @@ test('Quick Settlement: a Cross, then a Quick Cash Out of 3+ cards; no Cross, tw
   d.selectHero('V'); play(d, 'scrapline', 'hotwire', 'piston_strike');
   d.combo.deadline = d.t + 1.0; d.combo.graceUntil = 0;
   d.finishOrCashOut(); settle(d);
-  assert.deepEqual(exIds(d), [], 'not a Quick Cash');
+  assert.deepEqual(exIds(d), ['quick_settlement'], 'low remaining Flow does not change eligibility');
 });
 
 test('Final Harmonic: three heroes, 6 cards, a rank-6 arte — with Three-Way and Pressure Release on the same command', () => {
@@ -475,15 +474,18 @@ test('a lethal arte completing a recipe: the activation is recorded, the effect 
   assert.deepEqual(c.verifyZones(), { ok: true });
 });
 
-test('a winning Quick Cash Out still records Quick Settlement', () => {
+test('a winning Cash Out still records Quick Settlement', () => {
   const c = fixed(['scrapline', 'hotwire', 'piston_strike']);
   c.selectHero('V');
   play(c, 'scrapline', 'hotwire', 'piston_strike');
   c.enemies[0].hp = 1;
-  c.finishOrCashOut(); settle(c);
+  assert.ok(c.finishOrCashOut().ok);
+  settle(c);
   assert.equal(c.phase, 'END');
   assert.deepEqual(exIds(c), ['quick_settlement']);
   assert.equal(c.ex[0].applied, false);
+  assert.equal(c.stats.cashouts, 1);
+  assert.equal(c.progress.cashouts, 1);
 });
 
 test('EX effects respect caps and never chain into further recipes', () => {
@@ -668,34 +670,18 @@ test('EX damage is blocked by enemy Guard like any hit (no pierce)', () => {
   assert.ok(Math.abs(500 - e.guard - (c.combo.cards[3].dmg + c.ex[0].sum.dmg)) <= 1, 'Guard took the arte\'s damage and the strike\'s (Guard is fractional)');
 });
 
-test('EX damage carries the completing card\'s suit into the boss Suit Filter; it never advances arte-only adaptations', () => {
-  // the damage pipeline: a Suit Filter A cuts A-suit EX damage like A-suit card damage
-  const mk = (adaptation) => { const c = fixed(['scrapline', 'rivet_jab', 'piston_strike', 'scrapfall'], [], { enemies: ['scrap_tyrant'] }); c.adapt = adaptation ? { ...adaptation, progress: 0, broken: false } : null; return c; };
-  let c = mk({ id: 'suit_filter_A', need: 8 });
-  const boss = c.enemies[0];
-  boss.guard = 0;
-  const h0 = boss.hp;
-  c.dealDamage(boss, 10, { src: 'V', tag: 'ex', suit: 'A' });
-  assert.equal(h0 - boss.hp, 7, 'A-suit EX damage: 30% less');
-  const h1 = boss.hp;
-  c.dealDamage(boss, 10, { src: 'V', tag: 'ex', suit: 'B' });
-  assert.equal(h1 - boss.hp, 10, 'B-suit EX damage: unaffected');
-  // through play: the strike that Hessa's A-suit arte completes is passed as suit A
-  c = mk({ id: 'suit_filter_A', need: 8 });
-  const seen = [];
-  const deal = c.dealDamage.bind(c);
-  c.dealDamage = (t, n, o = {}) => { if (o.tag === 'ex') seen.push(o.suit); return deal(t, n, o); };
-  c.selectHero('V');
-  play(c, 'scrapline', 'rivet_jab', 'piston_strike', 'scrapfall');
-  assert.deepEqual(exIds(c), ['straight_circuit']);
-  assert.deepEqual(seen, ['A']);
-  // Guard Piercer breaks on arte damage only: the EX strike does not count towards it
-  c = mk({ id: 'guard_pierce', need: 999 });
-  c.selectHero('V');
-  play(c, 'scrapline', 'rivet_jab', 'piston_strike', 'scrapfall');
-  assert.deepEqual(exIds(c), ['straight_circuit']);
-  const arte = c.combo.cards[3];
-  assert.equal(c.adapt.progress, arte.dmg, `progress ${c.adapt.progress} = the arte's own damage ${arte.dmg}, not the strike's ${c.ex[0].sum.dmg}`);
+test('A and B suited Artes produce the same Straight Circuit damage against a boss', () => {
+  const resolve = (suit) => {
+    const c = fixed(['scrapline', 'rivet_jab', 'piston_strike', 'scrapfall'], [], { enemies: ['scrap_tyrant'] });
+    c.cards.get(uid(c, 'scrapfall')).variant = suit;
+    c.enemies[0].guard = 0;
+    c.selectHero('V');
+    play(c, 'scrapline', 'rivet_jab', 'piston_strike', 'scrapfall');
+    const result = c.ex.find((event) => event.id === 'straight_circuit');
+    assert.ok(result?.sum.dmg > 0);
+    return result.sum.dmg;
+  };
+  assert.ok(Math.abs(resolve('A') - resolve('B')) <= 1, 'suits no longer apply a boss damage penalty');
 });
 
 test('the first-EX lesson waits for the first battle\'s queue and cancel lessons, and for the banner to fade', async () => {

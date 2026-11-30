@@ -12,6 +12,7 @@ const filters = [{ name: 'SignalBreak save', extensions: ['json'] }];
 app.setName('SignalBreak');
 app.setAppUserModelId('io.github.magma-rager.signalbreak');
 app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 protocol.registerSchemesAsPrivileged([
   { scheme: 'signalbreak', privileges: { standard: true, secure: true } },
 ]);

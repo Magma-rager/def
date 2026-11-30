@@ -98,7 +98,12 @@ const cached = await p.evaluate(async () => {
   const c = await caches.open(names[0]);
   return { names, files: (await c.keys()).map((r) => new URL(r.url).pathname.split('/').pop()) };
 });
-check('Cache holds the page, manifest and icons', cached.names.length === 1 && cached.files.length === 6, cached.files.join(' '));
+const core = ['index.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'FONT-LICENSES.txt'];
+check('Cache holds the page, manifest, icons and font notices', cached.names.length === 1 && core.length === cached.files.length &&
+  core.every((file) => cached.files.includes(file)), cached.files.join(' '));
+check('An unsaved language defaults to English on a Russian browser', await p.locator('html').getAttribute('lang') === 'en');
+await p.getByRole('button', { name: 'Русский', exact: true }).tap();
+check('Explicit choice switches the live game to Russian', await p.locator('html').getAttribute('lang') === 'ru');
 const head = await p.evaluate(() => ({
   icon: document.querySelector('link[rel=apple-touch-icon]')?.getAttribute('href'),
   capable: document.querySelector('meta[name=apple-mobile-web-app-capable]')?.content,

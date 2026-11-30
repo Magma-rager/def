@@ -264,7 +264,6 @@ export class BattleView {
         case 'enemyGuard': { const a = this.enemyActors.get(ev.uid); if (a) this.enemyNumber(a, `+${ev.amount}`, '#9ec4d8', 12, 'shield'); this.sfx('enemyGuard'); break; }
         case 'enemyHeal': { const a = this.enemyActors.get(ev.uid); if (a) this.enemyNumber(a, `+${ev.amount}`, '#8ed49a', 13); break; }
         case 'banner': this.hooks.banner && this.hooks.banner(msg(ev.text), msg(ev.sub), ev.tone); break;
-        case 'drain': this.flashScreen = 0.25; this.flashColor = '#7a4ab0'; this.sfx('drain'); break;
         // target chosen by the player, or moved because the selected enemy died
         case 'target': this.targetFx = { uid: ev.uid, t0: this.time, auto: false }; break;
         case 'retarget': this.targetFx = { uid: ev.uid, t0: this.time, auto: true }; break;
@@ -525,8 +524,8 @@ export class BattleView {
   }
 
   onCashout(ev) {
-    this.sfx('cashout', { quick: ev.quick });
-    if (this.hooks.banner && ev.scale >= 1) this.hooks.banner(ev.quick ? tr('QUICK CASH OUT') : tr('CASH OUT'), tr('Payout {n}', { n: ev.amount }), 'gold');
+    this.sfx('cashout');
+    if (this.hooks.banner && ev.scale >= 1) this.hooks.banner(tr('CASH OUT'), tr('Payout {n}', { n: ev.amount }), 'gold');
   }
 
   onPhase(ev) {
@@ -712,8 +711,6 @@ export class BattleView {
     const kb = this.reducedMotion ? 0 : a.hurt * 6;
     const flyBob = a.def.flying && !this.reducedMotion ? Math.sin(t * 2 + a.slot) * 6 : 0;
     const wind = e.alive ? clamp((e.atb - 0.8) / 0.2, 0, 1) : 0;
-    const blackout = this.combat.trait === 'BLACKOUT' && e.atb < 0.75;
-    void blackout;
     // shadow
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     const shY = a.def.flying ? y + this.h * 0.2 : y;
@@ -1082,7 +1079,6 @@ export class BattleView {
     const c = this.combat;
     const it = e.intent;
     if (!it) return;
-    const hidden = c.trait === 'BLACKOUT' && e.atb < 0.75;
     const r = compact ? 13 : 16;
     const hot = e.atb > 0.8;
     circle(ctx, x + r, y + r, r);
@@ -1091,14 +1087,6 @@ export class BattleView {
     ctx.lineWidth = hot ? 2.5 : 1.5;
     ctx.strokeStyle = hot ? '#ff6a4a' : '#c9a24a';
     ctx.stroke();
-    if (hidden) {
-      ctx.fillStyle = '#8a7f90';
-      ctx.font = `900 ${r}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('?', x + r, y + r + 1);
-      return;
-    }
     const icon = ENEMY_KIND_ICONS[it.kind] || 'eye';
     drawIcon(ctx, icon, x + r, y + r - (it.dmg ? 3 : 0), r * 1.05, hot ? '#ffd0c0' : '#efe2c6');
     if (it.dmg) {
@@ -1218,7 +1206,6 @@ export class BattleView {
     for (const e of c.enemies) {
       const it = e.alive && e.intent;
       if (!it || !it.dmg || e.atb < 0.55) continue;
-      if (c.trait === 'BLACKOUT' && e.atb < 0.75) continue;
       const ids = it.kind === 'aoe' ? c.party.map((p) => p.id) : it.target ? [c.hitTarget(it.target).id] : [];
       for (const id of ids) {
         const cur = threat[id] || { dmg: 0, atb: 0 };
@@ -1306,7 +1293,7 @@ export class BattleView {
     const c = this.combat;
     const compact = this.h < 300;
     const k = this.unit();
-    this.drawPartyBar(ctx);
+    if (!this.desktopComposition) this.drawPartyBar(ctx);
     const fs = compact ? 12 : 13;
     for (const p of c.party) {
       const [hx, hy] = this.partyPos(p.id);

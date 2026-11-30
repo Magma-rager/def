@@ -1,8 +1,8 @@
-# SIGNAL//BREAK Windows beta · 0.2.19
+# SIGNAL//BREAK Windows beta · 0.2.20
 
 1. Check the supplied SHA-256 checksum. Extract the entire Windows x64 ZIP and run `SignalBreak.exe` from the resulting folder. Keep all files beside it. The candidate is unsigned. Obtain it from the project release owner or the matching repository build.
 2. From **New Run**, select a starting relic. Enter an available map node. Click cards to attack or use support. Select the intended enemy, then send ascending attack ranks from a ready hero. Spend Momentum on Artes. Relay to another available hero or Cash Out to end a running chain.
-3. Right-click a card or select its action button for Inspect, Churn and Reserve. Right-click an enemy for its intent. Select a Ready hero to perform a Repair Kit. **Settings → Keyboard controls** shows the installed bindings and can remap them. Escape cancels a modal or pauses combat.
+3. Right-click a hand card to Churn it, including a Locked card. Use ↑ to put a card in Reserve. Review card details in the Deck between encounters. Right-click an enemy for its intent. Select a Ready hero to perform a Repair Kit. **Settings → Keyboard controls** shows the installed bindings and can remap them. Escape cancels a modal or pauses combat.
 4. **Settings → Display** controls Windowed, Fullscreen, Borderless, resolution and interface scale. Tactical timing, relaxed enemy speed, Reduced Motion and independent volume controls are available from the start. Losing focus or minimizing stops combat. Click Resume after returning.
 5. **Settings → Export save** makes a JSON backup. The game keeps its independent local profile in `%APPDATA%\SignalBreak`. Import replaces the destination profile only after confirmation. Export both sides before transferring between versions or installations. Quit to Desktop keeps the last checkpoint. An unfinished battle restarts from its beginning.
 6. The local game works offline. Storefront account/overlay behavior, controller navigation, Steam Deck, physical consumer hardware floor and native Apple execution remain outside this verified candidate.

@@ -175,6 +175,11 @@ export class AudioEngine {
     this.lastPlayed.set(key, now);
     const r = opts.rank || 1;
     switch (name) {
+      case 'startup':
+        this.tone(146.83, .45, { type: 'sine', vol: .15, slide: 74 });
+        this.tone(440, .22, { type: 'triangle', vol: .09, at: .07 });
+        this.tone(587.33, .38, { type: 'triangle', vol: .11, at: .16 });
+        break;
       case 'windup': this.motif(opts, 'wind'); break;
       case 'cue': this.motif(opts, 'hero'); break;
       case 'recipe': this.motif(opts, 'recipe'); break;
@@ -231,10 +236,10 @@ export class AudioEngine {
         this.noise(0.9, { vol: 0.12, freq: 7000, type: 'highpass' });
         break;
       case 'dropped': this.tone(NOTE(64), 0.15, { type: 'square', vol: 0.06, filter: { freq: 1200 } }); this.tone(NOTE(60), 0.25, { type: 'square', vol: 0.06, at: 0.12, filter: { freq: 900 } }); break;
-      case 'cashout': [0, 4, 7, 12, 16].forEach((n, i) => this.tone(NOTE(79 + n), 0.09, { type: 'square', vol: 0.05, at: i * 0.045, filter: { freq: 5000 } })); if (opts.quick) this.tone(NOTE(103), 0.2, { type: 'sine', vol: 0.08, at: 0.25 }); break;
+      case 'cashout': [0, 4, 7, 12, 16].forEach((n, i) => this.tone(NOTE(79 + n), 0.09, { type: 'square', vol: 0.05, at: i * 0.045, filter: { freq: 5000 } })); break;
       case 'momentum': this.tone(NOTE(79), 0.08, { type: 'sine', vol: 0.1, slide: NOTE(86) }); break;
       case 'telegraph': {
-        const pair = opts.kind === 'atk' ? [475,597] : opts.kind === 'aoe' ? [396,796] : opts.kind === 'drain' ? [702,407] : [708,625];
+        const pair = opts.kind === 'atk' ? [475,597] : opts.kind === 'aoe' ? [396,796] : [708,625];
         pair.forEach((f,i) => this.tone(f,.085,{type:'triangle',vol:.072,at:i*.07}));
         break;
       }
@@ -249,8 +254,6 @@ export class AudioEngine {
       case 'churn': this.noise(0.16, { vol: 0.16, freq: 2400, endFreq: 500, q: 2 }); this.tone(500, 0.1, { type: 'triangle', vol: 0.06, slide: 250 }); break;
       case 'stash': this.tone(NOTE(72), 0.07, { type: 'triangle', vol: 0.1 }); this.tone(NOTE(79), 0.08, { type: 'triangle', vol: 0.1, at: 0.05 }); break;
       case 'reject': this.tone(110, 0.14, { type: 'square', vol: 0.08, filter: { freq: 900 } }); break;
-      case 'stumble': this.tone(98, 0.2, { type: 'sawtooth', vol: 0.08, filter: { freq: 700 } }); break;
-      case 'drain': this.noise(0.3, { vol: 0.15, freq: 3000, endFreq: 300 }); break;
       case 'heal': [0, 4, 9].forEach((n, i) => this.tone(NOTE(69 + n), .29, { type: 'triangle', vol: .067, at: i * .062, attack: .021 })); this.tone(220,.39,{vol:.055,attack:.045}); break;
       case 'summon': this.noise(0.4, { vol: 0.15, freq: 200, endFreq: 3000 }); break;
       case 'enemyGuard': this.tone(600, 0.2, { type: 'square', vol: 0.04, filter: { freq: 1500 } }); break;

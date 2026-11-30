@@ -99,7 +99,6 @@ export const DEV_REMARKS = {
   cashSpam: ['Ozmund: "Cash Out was meant to be an emergency button, not a lifestyle."', 'PATCH NOTE: Cash Out is fine. Stop using it.'],
   churnSpam: ['Ozmund: "The Churn button is not a slot machine."', 'PATCH NOTE: Reduced fun of Churn by 0%. Couldn\'t find the variable.'],
   tripleRelay: ['Ozmund: "All three of them in one combo? That\'s... that\'s how I drew it on the napkin."', 'PATCH NOTE: Fixed an issue where the party felt like a team.'],
-  adaptBroken: ['Ozmund: "You broke the adaptation. I spent a WEEKEND on that."', 'PATCH NOTE: Boss adaptations now cry a little when broken.'],
   perfectStreak: ['Ozmund: "Three Perfects in a row. Are you reading my code?"'],
   lowHp: ['Ozmund: "If you die here I get to keep my design philosophy."'],
   finisher: ['PATCH NOTE: Finisher animations were placeholder. They are now "final placeholder."', 'Ozmund: "I didn\'t know the camera could DO that."'],

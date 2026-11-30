@@ -4,7 +4,6 @@ export const TRAITS = {
   STATIC: { name: 'Static', icon: 'static', color: '#9a86c9', text: 'Battle: enemy actions have a 25% chance to also Lock a card. Reward: card rarity improves.' },
   QUIET_CHANNEL: { name: 'Quiet Channel', icon: 'wave', color: '#7fb3a2', text: 'Enemies act 15% slower. Afterward the party heals 6. Rest sites heal 15% more.' },
   SCRAP_CACHE: { name: 'Scrap Cache', icon: 'coin', color: '#d9a845', text: '+50% Scrap from battles. Shops are 20% cheaper. Events grant +25 Scrap on arrival.' },
-  BLACKOUT: { name: 'Blackout', icon: 'eye', color: '#5d5370', text: 'Enemy intents stay hidden until 75% ATB. Reward: 50% chance of a relic.' },
   WILD_SIGNAL: { name: 'Wild Signal', icon: 'prism', color: '#c9577a', text: 'Battle: 25% of drawn cards turn EX for the fight. Reward cards arrive pre-grafted.' },
 };
 export const TRAIT_IDS = Object.keys(TRAITS);

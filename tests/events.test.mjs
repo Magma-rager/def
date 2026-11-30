@@ -9,7 +9,7 @@ import { Combat } from '../src/engine/combat.js';
 import { EVENTS } from '../src/data/events.js';
 import { CARDS } from '../src/data/cards.js';
 import { RELICS } from '../src/data/relics.js';
-import { PREPARED_PLANS, VOLATILE_OUTCOMES } from '../src/data/acts.js';
+import { PREPARED_PLANS } from '../src/data/acts.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { RU } from '../src/i18n/ru.js';
 
@@ -296,52 +296,28 @@ test('treasure: take one relic and the Scrap, or leave with the Scrap; never twi
   assert.equal(l.d.relics.length, rel);
 });
 
-test('boss preparation: three plans and four volatile outcomes each reach the boss fight as described', () => {
+test('boss preparation: all three plans reach the boss fight as described', () => {
   const prepFor = (kind, id) => {
     const r = fresh(23);
     r.d.hp = 100;
     const node = r.d.map.nodes.find((n) => n.type === 'boss');
-    r.d.pending = { type: 'bossprep', nodeId: node.id, bossId: r.d.bosses[1], ...r.bossAnalysis() };
-    if (kind === 'volatile') r.d.pending.volatileId = id;
-    const deck0 = r.d.deck.length;
+    r.d.pending = { type: 'bossprep', nodeId: node.id, bossId: r.d.bosses[1] };
+    assert.equal(r.chooseBossPrep('volatile'), null);
     assert.ok(r.chooseBossPrep(kind, kind === 'prepared' ? id : undefined));
     const setup = r.battleSetup();
-    return { r, setup, c: new Combat(setup), deck0 };
+    return { r, setup, c: new Combat(setup) };
   };
   let x = prepFor('prepared', 'brace');
   assert.ok(x.c.guard >= 15);
   assert.equal(x.c.churn.charges, x.c.churnMax() + 1, 'one Churn charge above the usual full set');
   assert.equal(x.setup.prep.churnBonus, 1);
   x = prepFor('prepared', 'scout');
-  if (x.c.adapt) assert.equal(x.c.adapt.need, Math.max(1, Math.ceil(x.setup.adaptation.need / 2)));
+  assert.equal(x.c.enemies[0].st.exposed, 6);
   assert.ok(x.c.enemies[0].atb < 0, 'the boss acts later');
   x = prepFor('prepared', 'tuned');
   assert.equal(x.r.d.hp, Math.min(x.r.d.maxHp, 100 + Math.round(x.r.d.maxHp * 0.15)));
   assert.ok(x.c.momentum >= 4);
-  x = prepFor('volatile', 'overcharged');
-  const plain = prepFor('prepared', 'brace');
-  assert.equal(x.c.enemies[0].maxHp, Math.round(plain.c.enemies[0].maxHp * 1.2) || x.c.enemies[0].maxHp);
-  assert.ok(x.c.enemies[0].maxHp > plain.c.enemies[0].maxHp);
-  x = prepFor('volatile', 'redline');
-  assert.equal(x.r.d.hp, 100 - Math.round(x.r.d.maxHp * 0.1));
-  assert.ok(x.c.momentum >= 8);
-  // Wildcard: a random rare card, permanently; the boss starts with 30 Guard
-  x = prepFor('volatile', 'wildcard');
-  assert.equal(x.r.d.deck.length, x.deck0 + 1);
-  const rare = x.r.d.deck.at(-1);
-  assert.equal(CARDS[rare.id].rarity, 'rare');
-  assert.equal(x.r.d.pending.choice.rareCard, rare.id);
-  assert.ok(x.setup.deck.some((c) => c.uid === rare.uid), 'it is in the boss fight deck');
-  assert.ok(x.c.enemies[0].guard >= 30);
-  x.r.finishBattle({ victory: true, hp: x.r.d.hp, maxHp: x.r.d.maxHp, stats: x.c.stats, scrapBonus: 0, enemies: x.setup.enemies, exFound: [] });
-  assert.ok(x.r.d.deck.some((c) => c.uid === rare.uid), 'and stays after it');
-  // Signal Scramble: no adaptation, a faster boss
-  x = prepFor('volatile', 'scramble');
-  assert.equal(x.setup.adaptation, null);
-  assert.equal(x.c.adapt, null);
-  assert.equal(x.c.enemies[0].flags.prepHaste, 1.15);
   invariants(x.r, 'boss prep');
   assert.equal(PREPARED_PLANS.length, 3);
-  assert.equal(VOLATILE_OUTCOMES.length, 4);
   assert.ok(ENEMIES[x.r.d.bosses[1]].tier === 'boss');
 });

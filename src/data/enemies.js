@@ -16,10 +16,10 @@ const lock = (name, n, dmg = 0) => ({
   kind: 'lock', name, dmg, desc: `Lock ${n} hand card${n > 1 ? 's' : ''} for 3s${dmg ? `, and strike for ${dmg}` : ''}.`,
   exec: (e, c, it) => { c.lockCards(e, n); if (dmg) c.hitParty(e, it.target, c.edmg(e, dmg)); },
 });
-const scramble = (name, n, mode, dmg = 0) => ({
+const scramble = (name, n, dmg = 0) => ({
   kind: 'scramble', name, dmg,
-  desc: mode === 'suit' ? `Flip the suit of ${n} hand cards for 5s.` : mode === 'rank' ? `Shift the rank of ${n} hand cards for 5s.` : `Scramble rank and suit of ${n} hand cards for 5s.`,
-  exec: (e, c, it) => { c.scrambleCards(e, n, mode); if (dmg) c.hitParty(e, it.target, c.edmg(e, dmg)); },
+  desc: `Change the suit of up to ${n} hand cards for 5s${dmg ? `, and strike for ${dmg}` : ''}.`,
+  exec: (e, c, it) => { c.scrambleCards(e, n); if (dmg) c.hitParty(e, it.target, c.edmg(e, dmg)); },
 });
 const guardSelf = (name, g) => ({ kind: 'guard', name, desc: `Gain ${g} Guard.`, exec: (e, c) => c.enemyGuard(e, g) });
 const guardAll = (name, g) => ({ kind: 'guard', name, desc: `All enemies gain ${g} Guard.`, exec: (e, c) => c.enemies.filter((x) => x.alive).forEach((x) => c.enemyGuard(x, g)) });
@@ -89,7 +89,7 @@ export const ENEMIES = {
     name: 'Interference Mite', act: 1, tier: 'normal', hp: 13, actTime: 4.2, art: 'mite', size: 0.7,
     lore: 'A rounding error with legs.',
     intents: {
-      static: { kind: 'jam', name: 'Static', desc: 'Jam one hand slot for 4s (no card can fill it).', exec: (e, c) => c.jamSlot(e, 4) },
+      static: lock('Static Lock', 1),
       nibble: atk('Nibble', 3),
     },
     ai: cycle('nibble', 'static'),
@@ -104,7 +104,7 @@ export const ENEMIES = {
     name: 'Churn Snare', act: 1, tier: 'normal', hp: 32, actTime: 5.4, art: 'snare', size: 1,
     lore: 'Punishes players who reroll. The dev wrote it after a bad review.',
     intents: {
-      snare: { kind: 'snare', name: 'Snare Gears', desc: 'Drain 1 Churn charge and jam Churn for 4s.', exec: (e, c) => c.snareChurn(e, 4, 1) },
+      snare: scramble('Crosswire', 2),
       lash: atk('Lash', 6),
     },
     ai: cycle('snare', 'lash', 'lash'),
@@ -115,9 +115,9 @@ export const ENEMIES = {
     name: 'Suit Scrambler', act: 2, tier: 'normal', hp: 44, actTime: 5.0, art: 'scrambler', size: 1,
     lore: 'Shuffles your intentions. Sometimes your cards too.',
     intents: {
-      flip: scramble('Suit Flip', 2, 'suit'),
+      flip: scramble('Suit Flip', 2),
       needle: { kind: 'atk', name: 'Hex Needle', dmg: 7, desc: 'Strike one ally for 7 and make them Weak for 4s (their cards deal -25%).', exec: (e, c, it) => { c.hitParty(e, it.target, c.edmg(e, 7)); c.weakenParty(e, it.target, 4); } },
-      reshuffle: scramble('Rank Shuffle', 2, 'rank', 3),
+      reshuffle: scramble('Suit Shuffle', 2, 3),
     },
     ai: cycle('flip', 'needle', 'reshuffle', 'needle'),
   },
@@ -131,7 +131,7 @@ export const ENEMIES = {
     name: 'Latch Wisp', act: 2, tier: 'normal', hp: 40, actTime: 5.6, art: 'wisp', size: 0.9, flying: true,
     lore: 'Steals what you saved for later. Very relatable.',
     intents: {
-      latch: { kind: 'latch', name: 'Latch', desc: 'Move one Reserve card to the top of the draw pile. If empty, seal Reserve for 5s.', exec: (e, c) => c.latchReserve(e) },
+      latch: scramble('Wisp Flicker', 2),
       siphon: { kind: 'atk', name: 'Siphon', dmg: 6, desc: 'Strike for 6 and heal 6.', exec: (e, c, it) => { c.hitParty(e, it.target, c.edmg(e, 6)); c.healEnemy(e, 6); } },
     },
     ai: cycle('latch', 'siphon'),
@@ -216,7 +216,7 @@ export const ENEMIES = {
     lore: 'Redacts anything that might be fun.',
     intents: {
       redact: { kind: 'lock', name: 'Redact', desc: 'Lock every arte in your hand for 3s.', exec: (e, c) => c.lockCards(e, 6, (uid) => c.categoryOf(uid) === 'arte') },
-      file: scramble('Misfile', 2, 'both'),
+      file: scramble('Misfile', 2),
       strike: atk('Stamp of Denial', 13),
       audit: { kind: 'aoe', name: 'Audit', dmg: 4, desc: 'Hit every ally for 4, +2 per card in your Reserve.', exec: (e, c) => c.hitAll(e, c.edmg(e, 4 + 2 * c.reserve.length)) },
     },
@@ -226,7 +226,7 @@ export const ENEMIES = {
     name: 'Choir Engine', act: 2, tier: 'elite', hp: 140, actTime: 5.2, art: 'choir', size: 1.45,
     lore: 'Sings the error log. In harmony.',
     intents: {
-      feedback: { kind: 'drain', name: 'Feedback', flow: 1.0, desc: 'If a combo is active: drain 1.0s of Flow. Otherwise hit every ally for 5.', exec: (e, c) => { if (c.combo) c.drainFlow(e, 1.0); else c.hitAll(e, c.edmg(e, 5)); } },
+      feedback: aoe('Feedback', 4),
       chorus: aoe('Chorus', 5),
       harmonize: { kind: 'heal', name: 'Harmonize', desc: 'All enemies heal 8 and gain 6 Guard.', exec: (e, c) => c.enemies.filter((x) => x.alive).forEach((x) => { c.healEnemy(x, 8); c.enemyGuard(x, 6); }) },
       solo: atk('Solo', 12),
@@ -248,7 +248,7 @@ export const ENEMIES = {
     name: 'Rank Eater', act: 3, tier: 'elite', hp: 190, actTime: 6.0, art: 'eater', size: 1.5,
     lore: 'Feeds on long combos. Gets fat on ladders.',
     intents: {
-      devour: scramble('Devour Rank', 3, 'rankup'),
+      devour: scramble('Devour Signal', 3),
       gnash: atk('Gnash', 17),
       feast: { kind: 'heal', name: 'Feast', desc: 'If your last combo had 5+ cards: heal 20 and gain 15 Guard. Otherwise gain 8 Guard.', exec: (e, c) => { const last = c.history[c.history.length - 1]; if (last && last.len >= 5) { c.healEnemy(e, 20); c.enemyGuard(e, 15); } else c.enemyGuard(e, 8); } },
     },
@@ -270,7 +270,7 @@ export const ENEMIES = {
     intents: {
       decree: lock('Royal Decree', 2),
       hourhand: atk('Hour Hand', 13),
-      tempo: { kind: 'drain', name: 'Tempo Theft', flow: 1.2, desc: 'If a combo is active, steal 1.2s of Flow. Otherwise Lock 1 card and strike for 6.', exec: (e, c, it) => { if (c.combo) c.drainFlow(e, 1.2); else { c.lockCards(e, 1); c.hitParty(e, it.target, c.edmg(e, 6)); } } },
+      tempo: lock('Escapement', 1, 6),
       toll: aoe('Midnight Toll', 9),
       decree3: lock('Absolute Decree', 3),
     },
@@ -282,27 +282,23 @@ export const ENEMIES = {
     lore: 'Made of every asset the game cut. It remembers all of them.',
     intents: {
       barrier: guardSelf('Scrap Barrier', 22),
-      compactor: { kind: 'snare', name: 'Compactor', dmg: 10, desc: 'Drain 2 Churn charges and strike for 10.', exec: (e, c, it) => { c.snareChurn(e, 0, 2); c.hitParty(e, it.target, c.edmg(e, 10)); } },
+      compactor: atk('Compactor', 10),
       rubble: aoe('Rubble Rain', 6),
-      grind: { kind: 'jam', name: 'Grind Gears', desc: 'Jam 2 hand slots for 4s and gain 10 Guard.', exec: (e, c) => { c.jamSlot(e, 4); c.jamSlot(e, 4); c.enemyGuard(e, 10); } },
+      grind: guardSelf('Grind Gears', 12),
     },
     phases: [{ at: 0.5, name: 'JUNK ARMOR', text: 'The Tyrant bolts on cut content. Its Guard regenerates; Pierce hits for double.', actTime: 6.0, pierceVuln: true }],
     ai: (e) => (e.phase === 1 ? cycle('barrier', 'compactor', 'rubble', 'compactor')(e) : cycle('grind', 'compactor', 'barrier', 'rubble')(e)),
   },
   protocol_auditor: {
     name: 'Protocol Auditor', act: 2, tier: 'boss', locks: true, hp: 400, actTime: 5.8, art: 'auditor', size: 2.0,
-    lore: 'Detects repeated patterns. Issues Citations. Has never been wrong (it checked).',
+    lore: 'Enforces the protocol by freezing cards. Has never been wrong (it checked).',
     intents: {
-      audit: {
-        kind: 'special', name: 'Pattern Audit', dmg: 7,
-        desc: 'Checks your last two combos. Same first attack strength or same finishing arte: issue a Citation (-40% damage until you vary). Strikes for 7.',
-        exec: (e, c, it) => { c.auditPatterns(e); c.hitParty(e, it.target, c.edmg(e, 7)); },
-      },
+      audit: lock('Protocol Check', 1, 7),
       redtape: lock('Red Tape', 2),
       beam: atk('Compliance Beam', 13),
       strict: aoe('Strict Mode', 8),
     },
-    phases: [{ at: 0.5, name: 'STRICT MODE', text: 'The Auditor enables Strict Mode. Citations now also deal 10 damage to the whole party.', actTime: 5.0, strict: true }],
+    phases: [{ at: 0.5, name: 'STRICT MODE', text: 'The Auditor accelerates and adds a full-party sweep to its cycle.', actTime: 5.0 }],
     ai: (e) => (e.phase === 1 ? cycle('audit', 'beam', 'redtape', 'beam')(e) : cycle('audit', 'strict', 'redtape', 'beam')(e)),
   },
   mirror_array: {
@@ -323,8 +319,8 @@ export const ENEMIES = {
     lore: 'A system-level fault that edits cards in flight.',
     intents: {
       corrupt: { kind: 'glitch', name: 'Corrupt Deck', desc: 'Shuffle 2 Glitch cards into your draw pile (Churn them for free).', exec: (e, c) => c.addGlitch(e, 2) },
-      bleed: { kind: 'scramble', name: 'Context Bleed', desc: 'If a combo is active: rewrite its suit at random and raise its rank by 1. Otherwise scramble 3 cards.', exec: (e, c) => c.bleedContext(e) },
-      rewrite: scramble('Rewrite', 3, 'both', 5),
+      bleed: scramble('Signal Bleed', 3),
+      rewrite: scramble('Rewrite', 3, 5),
       devour: atk('Devour', 16),
       delete: atk('Delete', 22),
     },
@@ -336,18 +332,18 @@ export const ENEMIES = {
     lore: 'The heart of the game. It knows every rule you broke.',
     intents: {
       clock: lock('Clock Protocol', 2, 6),
-      tempo: { kind: 'drain', name: 'Tempo Theft', flow: 1.2, desc: 'If a combo is active, steal 1.2s of Flow. Otherwise strike for 10.', exec: (e, c, it) => { if (c.combo) c.drainFlow(e, 1.2); else c.hitParty(e, it.target, c.edmg(e, 10)); } },
-      audit: { kind: 'special', name: 'Audit Protocol', dmg: 8, desc: 'Checks your last two combos for repetition: issue a Citation. Strikes for 8.', exec: (e, c, it) => { c.auditPatterns(e); c.hitParty(e, it.target, c.edmg(e, 8)); } },
+      tempo: atk('Carrier Pulse', 9),
+      audit: scramble('Signal Sweep', 2, 8),
       barrier: guardSelf('Signal Barrier', 24),
-      adapt: { kind: 'special', name: 'Counter-Strategy', desc: 'Targets your dominant strategy (see Adaptation).', exec: (e, c, it) => c.coreCounter(e, it) },
+      terminal: guardSelf('Terminal Barrier', 28),
       collapse: aoe('Signal Collapse', 11),
       beam: atk('Carrier Beam', 15),
     },
     phases: [
-      { at: 0.66, name: 'AUDIT PROTOCOL', text: 'Phase 2: the Core starts auditing your patterns.', actTime: 5.2 },
-      { at: 0.33, name: 'ADAPTIVE PROTOCOL', text: 'Phase 3: the Core rewrites itself around your strategy.', actTime: 4.8 },
+      { at: 0.66, name: 'AUDIT PROTOCOL', text: 'Phase 2: the Core sweeps card suits and raises a Signal Barrier.', actTime: 5.2 },
+      { at: 0.33, name: 'TERMINAL PROTOCOL', text: 'Phase 3: the Core alternates barriers and heavy attacks.', actTime: 4.8 },
     ],
-    ai: (e) => (e.phase === 1 ? cycle('clock', 'beam', 'tempo', 'beam')(e) : e.phase === 2 ? cycle('audit', 'beam', 'barrier', 'clock')(e) : cycle('adapt', 'collapse', 'tempo', 'adapt', 'beam')(e)),
+    ai: (e) => (e.phase === 1 ? cycle('clock', 'beam', 'tempo', 'beam')(e) : e.phase === 2 ? cycle('audit', 'beam', 'barrier', 'clock')(e) : cycle('terminal', 'collapse', 'tempo', 'beam')(e)),
   },
 };
 
@@ -409,6 +405,6 @@ export const BOSSES = {
 };
 
 export const ENEMY_KIND_ICONS = {
-  atk: 'sword', aoe: 'burst', lock: 'lock', scramble: 'scramble', jam: 'static', snare: 'snare', latch: 'hook',
-  drain: 'hourglass', guard: 'shield', buff: 'up', heal: 'heal', summon: 'summon', glitch: 'glitch', special: 'eye',
+  atk: 'sword', aoe: 'burst', lock: 'lock', scramble: 'scramble',
+  guard: 'shield', buff: 'up', heal: 'heal', summon: 'summon', glitch: 'glitch', special: 'eye',
 };

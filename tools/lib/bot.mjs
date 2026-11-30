@@ -177,7 +177,7 @@ function exMove(c, P, hero, artes, basics, busy) {
   const drew = c.combo && c.combo.log ? c.combo.log.filter((l) => l.k === 'churn' && l.drew).map((l) => l.drew) : [];
   const found = drew.find((u) => (c.hand.includes(u) || c.reserve.includes(u)) && ok(u) && cat(c, u) !== 'support');
   if (found && !(cat(c, found) === 'basic' && artes.length && left < 1.5)) return { type: 'play', uid: found };
-  if (!artes.length && mine.length && c.churn.charges > 0 && !drew.length && left > 2 && c.churnJamUntil <= c.t) {
+  if (!artes.length && mine.length && c.churn.charges > 0 && !drew.length && left > 2 && (c.churnJamUntil ?? 0) <= c.t) {
     const dead = c.hand.find((u) => u && cat(c, u) === 'basic' && !ok(u) && !c.isLocked(u)); // a basic attack too low to follow
     if (dead) return { type: 'churn', uid: dead };
   }
@@ -212,7 +212,7 @@ const tagged = (c, u, t) => (def(c, u).tags || []).includes(t);
 function buildMove(c, build, P, busy) {
   if (!build) return null;
   const free = !c.combo && !busy;
-  if (build === 'churn' && c.churnJamUntil <= c.t) {
+  if (build === 'churn' && (c.churnJamUntil ?? 0) <= c.t) {
     // between chains, Churn a card that is no use now: the payoffs grow with every Churn this battle
     const keep = 1 + (cards(c).some((u) => ['scrap_feed', 'recycler', 'salvage', 'spare_parts'].includes(def(c, u).id)) ? 0 : 1);
     if (free && c.churn.charges > keep) {
@@ -222,7 +222,7 @@ function buildMove(c, build, P, busy) {
       if (target) return { type: 'churn', uid: target };
     }
   }
-  if (build === 'reserve' && free && c.reserve.length < c.reserveMax() && c.reserveLatchUntil <= c.t) {
+  if (build === 'reserve' && free && c.reserve.length < c.reserveMax() && (c.reserveLatchUntil ?? 0) <= c.t) {
     // keep the Reserve stocked: a Reserve-tagged card (they pay off from there), else a spare basic attack
     const r = c.hand.find((u) => u && tagged(c, u, 'reserve') && cat(c, u) !== 'arte' && c.canStash(u));
     const spare = c.hand.filter((u) => u && cat(c, u) === 'basic' && c.canStash(u));
@@ -247,7 +247,7 @@ export function decide(c, { profile = 'regular', rng = Math.random, relay = 'car
   const ahead = QUEUE_AHEAD[profile] !== undefined ? QUEUE_AHEAD[profile] : 1;
   const busy = !!(c.executing || c.queue.length);
   const junk = c.hand.find((u) => u && cat(c, u) === 'junk' && !c.isLocked(u));
-  if (junk && c.churnJamUntil <= c.t) return { type: 'churn', uid: junk };
+  if (junk && (c.churnJamUntil ?? 0) <= c.t) return { type: 'churn', uid: junk };
   // a learner watches each command finish; the others keep up to `ahead` commands waiting
   if (busy && c.queue.length >= ahead) return { type: 'wait' };
   if (tools && danger(c) && c.guard < 6 && c.available() >= 3 && !c.combo && !((build === 'auto' ? deckBuild(c) : build) === 'momentum' && c.hp > c.maxHp * 0.5)) return { type: 'spend', what: 'guard' };
@@ -288,7 +288,7 @@ export function decide(c, { profile = 'regular', rng = Math.random, relay = 'car
       const kept = basics.find((u) => c.reserve.includes(u) && c.effRank(u) === c.effRank(basics[0]));
       if (kept) return { type: 'play', uid: kept };
       const weak = c.hand.filter((u) => u && cat(c, u) === 'basic' && def(c, u).rank === 1 && !c.isLocked(u));
-      if (!busy && weak.length >= 2 && c.reserve.length < c.reserveMax() && c.reserveLatchUntil <= c.t && c.canStash(weak[1])) return { type: 'stash', uid: weak[1] };
+      if (!busy && weak.length >= 2 && c.reserve.length < c.reserveMax() && (c.reserveLatchUntil ?? 0) <= c.t && c.canStash(weak[1])) return { type: 'stash', uid: weak[1] };
     }
     return { type: 'play', uid: basics[0] };
   }
@@ -362,7 +362,7 @@ export function decide(c, { profile = 'regular', rng = Math.random, relay = 'car
     const bad = c.hand.find((u) => u && !c.check(u).ok && !c.isLocked(u) && cat(c, u) !== 'support' && !(cat(c, u) === 'arte' && def(c, u).owner === hero));
     if (bad) return { type: 'churn', uid: bad };
   }
-  if (tools && c.reserve.length < c.reserveMax() && c.reserveLatchUntil <= c.t) {
+  if (tools && c.reserve.length < c.reserveMax() && (c.reserveLatchUntil ?? 0) <= c.t) {
     // keep another hero's arte for that hero's next chain instead of clogging the hand
     const other = c.hand.find((u) => u && cat(c, u) === 'arte' && def(c, u).owner !== hero && !c.isLocked(u));
     if (other && c.canStash(other)) return { type: 'stash', uid: other };
