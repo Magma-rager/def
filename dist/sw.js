@@ -1,11 +1,12 @@
 // Offline cache for SIGNAL//BREAK. Installed on the first online launch; afterwards the game
 // starts from the cache, with or without a connection. A new build installs in the background
 // and is used from the next launch.
-const BUILD = '3722e2f7d60e';
-const PAGE_HASH = '41471019c9046f8ba579b1155c24ab5a630018403580f652318527a954c76452';
+const BUILD = 'a719834d8e13';
+const PAGE_HASH = 'acb86d5559eed567baa6f785f38bd640c84a19dc756733b787a8bb8dec594fee';
+const LICENSE_HASH = '46310543d19dc8fdff5da20fc17365af635f64aeceeb94695a93e9d7d7506c9d';
 const PREFIX = 'signalbreak:' + self.registration.scope + ':';
 const CACHE = PREFIX + BUILD;
-const CORE = ["./index.html","./manifest.webmanifest","./icon.svg","./icon-180.png","./icon-192.png","./icon-512.png"];
+const CORE = ["./index.html","./manifest.webmanifest","./icon.svg","./icon-180.png","./icon-192.png","./icon-512.png","./FONT-LICENSES.txt"];
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const responses = await Promise.all(CORE.map((u) => fetch(u, { cache: 'reload' })));
@@ -13,6 +14,8 @@ self.addEventListener('install', (e) => {
     const digest = await crypto.subtle.digest('SHA-256', await responses[0].clone().arrayBuffer());
     const actual = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
     if (actual !== PAGE_HASH) throw Error('Offline page does not match the worker build');
+    const licenseDigest = await crypto.subtle.digest('SHA-256', await responses.at(-1).clone().arrayBuffer());
+    if ([...new Uint8Array(licenseDigest)].map((b) => b.toString(16).padStart(2, '0')).join('') !== LICENSE_HASH) throw Error('Offline font notices do not match the worker build');
     const cache = await caches.open(CACHE);
     try {
       await Promise.all(CORE.map((u, i) => cache.put(u, responses[i])));
