@@ -1,0 +1,18 @@
+name: Storefront reference check
+on:
+  push:
+    branches: [claude/adoring-newton-e9l4sf]
+    paths: ['.github/workflows/storefront-reference.yml', 'tools/storefront-reference.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  references:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/storefront-reference.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: storefront-official-reference
+          path: storefront-reference/
