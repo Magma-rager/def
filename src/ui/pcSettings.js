@@ -72,6 +72,7 @@ export async function openDisplay(app) {
   const scale = field(t('Interface scale'), settings.scale, [0.85, 1, 1.15, 1.3, 1.5].map((v) => [String(v), `${Math.round(v * 100)}%`]), 'pc-scale');
   const status = h('p', { class: 'dim', role: 'status' });
   const apply = btn(t('Apply display settings'), async () => {
+    status.textContent = '';
     apply.disabled = true;
     try {
       const result = await app.desktop.setDisplay({ mode: mode.lastChild.value, resolution: resolution.lastChild.value, scale: Number(scale.lastChild.value) });

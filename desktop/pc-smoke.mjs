@@ -39,6 +39,7 @@ try {
     await p.locator('#pc-scale').selectOption('1.15');
     await byText(p, 'Apply display settings').click();
     await p.getByText('Display settings saved.', { exact: true }).waitFor();
+    assert.equal((await p.evaluate(() => window.signalBreakDesktop.getDisplay())).mode, mode);
     assert.equal(await p.evaluate(() => document.documentElement.classList.contains('pc-windowed')), mode === 'windowed');
     assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor()), 1.15);
   }
