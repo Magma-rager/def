@@ -19,7 +19,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.run || '46402450559' }}
+          run-id: ${{ inputs.run || '46403277530' }}
           name: SignalBreak-Windows-verification
           path: evidence
       - name: Report acceptance disposition
@@ -31,6 +31,9 @@ jobs:
           def notice(label, data):
               print("::notice::" + label + " " + json.dumps(data, ensure_ascii=True).replace("%","%25"))
           notice("Expected evidence", sorted(str(q) for q in Path("evidence").rglob("*") if q.is_file() and q.suffix in {".json", ".png", ".jpg"}))
+          pc = Path("evidence/pc-verification/checks.json")
+          if pc.exists():
+              notice("PC checks", json.loads(pc.read_text()))
           for file in matches:
               data = json.loads(file.read_text())
               notice("Campaign outcome", {key:data.get(key) for key in ("disposition","seed","seen","recoveries","errors")})

@@ -76,7 +76,13 @@ jobs:
             exit 1
           }
       - name: Verify desktop controls, display recovery and lifecycle
-        run: node desktop/pc-smoke.mjs "$env:SB_ELECTRON" desktop/out/pc-verification
+        run: |
+          node desktop/pc-smoke.mjs "$env:SB_ELECTRON" desktop/out/pc-verification 2>&1 | Tee-Object pc-smoke.log
+          if ($LASTEXITCODE -ne 0) {
+            $last = Get-Content pc-smoke.log -Tail 22
+            Write-Output "::error::$($last -join ' | ')"
+            exit 1
+          }
       - name: Profile the extracted package
         run: node desktop/profile.mjs "$env:SB_ELECTRON" desktop/out/performance.json 35
       - name: Assemble and check itch.io and Steam depot candidates
@@ -114,6 +120,7 @@ jobs:
             desktop/out/performance.json
             campaign.log
             native-smoke.log
+            pc-smoke.log
           if-no-files-found: warn
       - name: Archive the verified portable package
         uses: actions/upload-artifact@v4

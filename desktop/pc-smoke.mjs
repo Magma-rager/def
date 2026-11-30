@@ -14,6 +14,7 @@ const launch = () => _electron.launch({ executablePath: path.resolve(executable)
 let app = await launch();
 const errors = [];
 const report = [];
+let failure = null;
 const step = (label) => { console.log('PASS', label); report.push(label); };
 const byText = (page, name) => page.getByRole('button', { name, exact: true });
 try {
@@ -49,8 +50,7 @@ try {
   await p.locator('.dlg-skip').first().click();
   await p.locator('.map-node.avail').first().click(); await byText(p, 'Travel').click();
   await p.locator('.battle .hand .card:not(.leaving)').first().waitFor();
-  const state = await p.evaluate(() => window.__sb.desktopInactive);
-  assert.equal(state, false, 'actual window is active');
+  await p.waitForFunction(() => window.__sb.desktopInactive === false, null, { timeout: 6000 });
   const starter = () => p.evaluate(() => window.__sb.battle.combat.starter());
   await p.keyboard.press('KeyZ'); assert.equal(await starter(), 'C');
   await p.locator('.battle .hand .card:not(.leaving)').first().click({ button: 'right' });
@@ -107,14 +107,19 @@ try {
   await byText(p, 'Pause').click(); await byText(p, 'Settings').click(); await byText(p, 'Keyboard controls').click();
   await byText(p, 'Reset shortcuts').click();
   assert.equal(await p.evaluate(() => window.__sb.keys.heroC), 'KeyW');
+  const closed = app.waitForEvent('close');
   await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
+  await closed;
   app = await launch(); p = await app.firstWindow(); await p.locator('.title-menu').waitFor();
   assert.deepEqual(await p.evaluate(() => window.signalBreakDesktop.getDisplay()), { mode: 'windowed', resolution: '1280x720', scale: 1.15 });
   assert.equal(await p.evaluate(() => window.__sb.keys.heroC), 'KeyW');
   assert.deepEqual(errors, []);
   step('Display preferences and reset bindings survive process relaunch');
+} catch (error) {
+  failure = error.stack || error.message;
+  throw error;
 } finally {
   await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
-  await fs.writeFile(path.join(out,'checks.json'), JSON.stringify({ report, errors },null,2));
+  await fs.writeFile(path.join(out,'checks.json'), JSON.stringify({ report, errors, failure },null,2));
   await fs.rm(userData, { recursive:true, force:true, maxRetries:5, retryDelay:200 });
 }

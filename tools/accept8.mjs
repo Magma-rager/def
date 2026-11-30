@@ -171,6 +171,22 @@ p.on('pageerror', (e) => errors.push(e.message));
 p.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
 const shot = (name) => p.screenshot({ path: `${outDir}/${MODE}-${LANG}-${W}-${name}.png` });
 const wait = (ms) => p.waitForTimeout(ms);
+if (executable) {
+  process.once('uncaughtException', async (error) => {
+    log(error.stack || error.message);
+    const diag = await p.evaluate(() => {
+      const a = window.__sb;
+      const combat = a?.battle?.combat;
+      return { screen: a?.current?.[0]?.name, pending: a?.run?.d.pending?.type,
+        act: a?.run?.d.act, floors: a?.run?.d.floors, seed: a?.run?.d.seed, time: combat?.t,
+        phase: combat?.phase, inactive: a?.desktopInactive, paused: a?.paused };
+    }).catch(() => null);
+    fs.writeFileSync(path.join(outDir, 'desktop-error.json'), JSON.stringify({ error: error.stack || error.message, state: diag, results, rendererErrors: errors }, null, 2));
+    await shot('desktop-error').catch(() => {});
+    await b.evaluate(({ app }) => app.exit(1)).catch(() => {});
+    process.exit(1);
+  });
+}
 const screen = () => p.evaluate(() => {
   if (document.querySelector('.dialog-layer')) return 'dialog';
   if (document.querySelector('.modal')) return 'modal';
@@ -453,7 +469,7 @@ if (MODE === 'campaign') {
     await p.getByRole('button', { name: L('Save & quit'), exact: true }).click();
     await closed;
     check('desktop-quit', 'The desktop process closes after saving the subsequent run', true);
-    fs.rmSync(profileDir, { recursive: true, force: true });
+    fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   } else await b.close();
   finish(`G-campaign-${LANG}-${W}`, report());
 }
