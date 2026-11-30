@@ -2,7 +2,8 @@
 // single-file game page, then zips it as dist/ios/SignalBreak.swiftpm.zip for Swift Playgrounds.
 // Run after `npm run build`.
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { pipeline } from 'node:stream/promises';
+import yazl from 'yazl';
 import path from 'node:path';
 import { FONT_NOTICE_FILE, verifyWebFontNotices } from './font-notices.mjs';
 
@@ -18,10 +19,16 @@ fs.copyFileSync('public/app-icon-1024.png', `${OUT}/Assets.xcassets/AppIcon.appi
 fs.copyFileSync('dist/app.html', `${OUT}/Resources/game.html`);
 fs.copyFileSync(`dist/${FONT_NOTICE_FILE}`, `${OUT}/Resources/${FONT_NOTICE_FILE}`);
 const stamp = new Date('2000-01-01T00:00:00Z');
-const files = fs.readdirSync(OUT, { recursive: true }).sort()
-  .map((p)=>path.join('SignalBreak.swiftpm',p)).filter((p)=>fs.statSync(path.join(OUT_DIR,p)).isFile());
-for (const file of files) fs.utimesSync(path.join(OUT_DIR,file),stamp,stamp);
-execFileSync('zip', ['-Xq', 'SignalBreak.swiftpm.zip', '-@'], { cwd: OUT_DIR,
-  input:files.join('\n')+'\n',env:{...process.env,TZ:'UTC'} });
+const files = fs.readdirSync(OUT, { recursive: true }).sort().map((file) => path.join('SignalBreak.swiftpm', file));
+const zip = new yazl.ZipFile();
+const writing = pipeline(zip.outputStream, fs.createWriteStream(`${OUT_DIR}/SignalBreak.swiftpm.zip`));
+for (const file of files) {
+  const source = path.join(OUT_DIR, file);
+  if (fs.statSync(source).isFile()) {
+    zip.addFile(source, file.split(path.sep).join('/'), { mtime: stamp, mode: 0o100644 });
+  }
+}
+zip.end();
+await writing;
 const kb = (f) => (fs.statSync(f).size / 1024).toFixed(0) + ' KB';
 console.log(`${OUT}/ and ${OUT_DIR}/SignalBreak.swiftpm.zip (${kb(`${OUT_DIR}/SignalBreak.swiftpm.zip`)})`);

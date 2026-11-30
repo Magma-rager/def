@@ -12,6 +12,7 @@
     "upload:ios": "node tools/asc-upload.mjs"
   },
   "devDependencies": {
-    "esbuild": "0.24.0"
+    "esbuild": "0.24.0",
+    "yazl": "3.3.1"
   }
 }

@@ -66,10 +66,15 @@ jobs:
       - name: Browser transfer, offline launch and native close
         run: |
           npm run build:ios
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -ne 0) { throw 'Web or Swift Playgrounds build failed.' }
           node desktop/node_modules/playwright/cli.js install chromium
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node desktop/smoke.mjs "$env:SB_ELECTRON" desktop/out/smoke
+          if ($LASTEXITCODE -ne 0) { throw 'Playwright Chromium installation failed.' }
+          node desktop/smoke.mjs "$env:SB_ELECTRON" desktop/out/smoke 2>&1 | Tee-Object native-smoke.log
+          if ($LASTEXITCODE -ne 0) {
+            $last = Get-Content native-smoke.log -Tail 18
+            Write-Output "::error::$($last -join ' | ')"
+            exit 1
+          }
       - name: Verify desktop controls, display recovery and lifecycle
         run: node desktop/pc-smoke.mjs "$env:SB_ELECTRON" desktop/out/pc-verification
       - name: Profile the extracted package
