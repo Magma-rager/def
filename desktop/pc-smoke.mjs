@@ -76,6 +76,12 @@ try {
   const starter = () => p.evaluate(() => window.__sb.battle.combat.starter());
   await p.keyboard.press('KeyZ'); assert.equal(await starter(), 'C');
   const firstSlot = p.locator('.battle .hand .slot').filter({ has: p.locator('.hand-store:not([disabled])') }).first();
+  const reserveDoesNotCoverRank = await firstSlot.evaluate((slot) => {
+    const store = slot.querySelector('.hand-store').getBoundingClientRect();
+    const rank = slot.querySelector('.card .rank').getBoundingClientRect();
+    return store.top >= rank.bottom || store.left >= rank.right;
+  });
+  assert.equal(reserveDoesNotCoverRank, true);
   await firstSlot.locator('.hand-store').click();
   assert.equal(await p.evaluate(() => window.__sb.battle.combat.reserve.length), 1);
   const churnCount = () => p.evaluate(() => window.__sb.battle.combat.stats.churns);

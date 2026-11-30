@@ -1086,7 +1086,7 @@ html.reduced-motion .progress-toast, html.reduced-motion .progress-toast.out { t
 @keyframes startup-carrier { from { clip-path:inset(49% 0 49%); } to { clip-path:inset(0); } }
 .reduced-motion .startup-brand *, .reduced-motion .map-node.avail { animation:none; }
 
-.pc .hand-store { position:absolute; z-index:5; inset:3px auto auto 3px; width:24px; height:24px; padding:0; line-height:1; background:#241b2a; color:#ffdda0; border:1px solid #bb945f; }
+.pc .hand-store { position:absolute; z-index:5; inset:48% 4px auto auto; width:24px; height:24px; padding:0; line-height:1; background:#241b2a; color:#ffdda0; border:1px solid #bb945f; }
 .pc .hand-store:disabled { visibility:hidden; }
 .pc .hand .card[aria-disabled=true], .pc .hand .card[aria-disabled=true]:hover { cursor:default; filter:saturate(.6); }
 .pc .hand .card[aria-disabled=true]:hover { border-color:inherit; }
