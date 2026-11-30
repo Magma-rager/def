@@ -41,3 +41,12 @@ beta remain separate milestones.
    layer as closely as possible. Reuse the verified package and switch to a materially different
    authorized delivery route, or establish what changed before retrying the same one. Preserve the
    intended audience and unpublished status. Keep signed credentials out of public logs and source.
+6. Generate the final Markdown link directly from the verified URL receipt. Extract the href from
+   that exact outbound Markdown and compare it byte for byte with the receipt. Use the checked
+   Markdown unchanged in the reply. Stop on any mismatch, including signed URL parameters,
+   percent escapes, or fragments. Retyping the link after testing bypasses this check.
+7. When a user reports a browser download error, compare their actual opened URL with the tested
+   URL and record both outcomes. A transfer on the agent's network does not explain a failure on
+   the user's network. If the difference does not reproduce the reported error, keep the cause
+   open and use a different authorized host or transfer mechanism. Test the new route through a
+   browser and verify the saved file when the failure involved browser downloads.
