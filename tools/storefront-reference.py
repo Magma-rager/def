@@ -53,8 +53,8 @@ def check(item):
                             if (part := " ".join(unescape(line).split())))
         target = Path("storefront-reference") / (re.sub(r"\W+", "-", name.lower()) + ".txt")
         target.write_text(f"{source}\n\n{content}\n", encoding="utf-8")
-        clues = [line[:180] for line in content.splitlines() if re.search(
-            r"\b\d{2,4}\s*[x×]\s*\d{2,4}\b|index\.html|1920|\bPreview\b|Auto-Cloud|butler push|ISteamUserStats", line, re.I)]
+        clues = [line[:180] for line in content.splitlines() if not line.startswith('ISteamUserStats Interface') and re.search(
+            r"\b\d{2,4}(?:\s*px)?(?:\s+wide)?\s*[x×]\s*\d{2,4}\b|Format:|index\.html|1920|\bPreview\b|Auto-Cloud|butler push|ISteamUserStats", line, re.I)]
         return f"{name} HTTP 200 {source} " + " | ".join(clues[:14])
     except Exception as error:
         return f"{name} {link} {error}"
