@@ -1,5 +1,12 @@
 # 0.2.13 combat refinement · development preview
 
+## Windows candidate 0.2.19
+
+- Added mouse context actions, configurable shortcuts for all Reserve slots, desktop display modes and interface scaling.
+- Improved route readability, reward comparison, event illustrations, audio transitions and background behavior.
+- Included complete notices for the bundled font families across all distributions.
+- Prepared Windows, PWA, Swift Playgrounds and private storefront packages. See the [release instructions](pc-publication/RELEASE.md).
+
 - Six standard neutral attacks form equal A/B pairs at ranks 1, 2 and 3. Specialized
   basics retain real build choices. The starting deck's size and rank distribution stay the same.
 - A neutral Repair Kit replaces Mend Circuit. Choose a Ready hero to restore shared HP.

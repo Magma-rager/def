@@ -1,11 +1,11 @@
 # SIGNAL//BREAK for Windows
 
 The Windows x64 build uses the existing game engine, Canvas art, synthesized Web Audio
-and bundled fonts. Version 0.2.13 is a portable development build.
+and bundled fonts. Version 0.2.19 is the unsigned Windows candidate.
 
 ## Play and move a save
 
-1. Open the **Windows desktop** run on the [development branch Actions page](https://github.com/Magma-rager/def/actions/workflows/windows-desktop.yml?query=branch%3Aclaude%2Fadoring-newton-e9l4sf). Download the `SignalBreak-Windows-x64` artifact and extract the included `SignalBreak-0.2.13-Windows-x64.zip` in full. Run `SignalBreak.exe` from the extracted folder, keeping its sibling files in place. GitHub requires a signed-in account for Actions downloads. The package is unsigned.
+1. Open the **Windows desktop** run on the [development branch Actions page](https://github.com/Magma-rager/def/actions/workflows/windows-desktop.yml?query=branch%3Aclaude%2Fadoring-newton-e9l4sf). Download the `SignalBreak-Windows-x64` artifact and extract the included `SignalBreak-0.2.19-Windows-x64.zip` in full. Run `SignalBreak.exe` from the extracted folder, keeping its sibling files in place. GitHub requires a signed-in account for Actions downloads. The package is unsigned.
 2. To move browser progress, open **Settings → Export save** in the exact browser profile and game address where the records are stored. Use the updated browser build, whose settings contain the export button.
 3. In the desktop game, open **Settings → Import save**, choose the JSON file and confirm **Replace save**. The file carries the active run checkpoint, Museum records, and game settings. Import replaces the destination profile as a unit. Export the destination first to make a backup. Use the same controls to move a profile back to the browser.
 4. Use **Quit to Desktop** in the title or pause menu, or the window close button. Cancel returns to play. Save & quit keeps the current run checkpoint. Continue restarts an unfinished battle at its saved encounter start, like the browser game.
@@ -28,8 +28,7 @@ A private `signalbreak://game` origin serves the packaged HTML with an embedded 
 CSS and fonts. The application opens no local web server. The game session blocks
 outbound HTTP, HTTPS and WebSocket requests and external navigation. It starts without
 PWA installation, remote resources or a dependency on the Yandex mirror. The window runs
-with context isolation, sandboxing and a preload limited to the close handshake and
-the two native save file dialogs.
+with context isolation, sandboxing and a preload limited to display, lifecycle, save dialogs and optional Steam requests.
 
 Regular saves use the established checkpoint and interrupted-finalization protocol in
 the app profile. A confirmed import writes one staged transfer record first, then applies
@@ -52,7 +51,7 @@ npm test
 npm --prefix desktop run package -- win32 x64
 ```
 
-Output is `desktop/out/SignalBreak-0.2.13-Windows-x64.zip` with a SHA-256 sidecar. The
+Output is `desktop/out/SignalBreak-0.2.19-Windows-x64.zip` with a SHA-256 sidecar. The
 README, Electron notices, bundled game and build provenance are inside the archive. The
 executable carries the `SIGNAL//BREAK` product and version metadata and an icon derived
 from the existing app art. The workflow builds twice with the same inputs, compares the
@@ -68,7 +67,7 @@ and native reads and writes run normally.
 ```powershell
 npm run build
 node desktop/node_modules/playwright/cli.js install chromium
-Expand-Archive desktop/out/SignalBreak-0.2.13-Windows-x64.zip desktop/out/extracted
+Expand-Archive desktop/out/SignalBreak-0.2.19-Windows-x64.zip desktop/out/extracted
 $env:SB_ELECTRON = (Resolve-Path 'desktop/out/extracted/SignalBreak/SignalBreak.exe').Path
 node desktop/smoke.mjs "$env:SB_ELECTRON" desktop/out/smoke
 $env:SB_CAMPAIGN_OFFLINE = '1'
@@ -88,3 +87,7 @@ working X11 session. This target is for development verification.
 - The packaged Linux run started with no network, cleared all three Acts through the normal UI, restored three checkpoints, reached the Museum, began another run and closed through the desktop save prompt. Test seed `284799119` defeated the Scrap Tyrant, Protocol Auditor and Signalbreak Core. A separate packaged probe measured a playing Web Audio title track offline and confirmed that the app blocked an HTTP request before it reached the test server.
 - The desktop transfer smoke test preserves a historical Act II save, Museum records and settings through browser export, desktop import, native export and process relaunch. The desktop export was also imported through the Russian web settings at 667×375.
 - Packaged PWA updates from the preceding 0.2.13 build passed **22/22** on Pages-style paths and **21/21** on mirror-style paths. Swift Playgrounds was rebuilt and its ZIP passed integrity checks. Physical Apple execution remains unverified. The web mirror reports build `fd588b7`, with the browser Save export control. [Mirror verification](https://github.com/Magma-rager/def/actions/runs/46260558741)
+
+## PC configuration
+
+Right-click cards for tactical actions and enemies for their forecast. Use Settings to configure keyboard shortcuts, display mode, resolution and scale. The desktop game pauses on focus loss and restores to a paused state. The [Windows beta guide](pc-publication/BETA.en.md) covers these controls and save recovery. The [private release instructions](pc-publication/RELEASE.md) cover build verification and rollback.

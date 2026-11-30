@@ -65,7 +65,7 @@ jobs:
           "Portable SHA-256: $hash"
       - name: Browser transfer, offline launch and native close
         run: |
-          npm run build
+          npm run build:ios
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node desktop/node_modules/playwright/cli.js install chromium
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -73,9 +73,7 @@ jobs:
       - name: Verify desktop controls, display recovery and lifecycle
         run: node desktop/pc-smoke.mjs "$env:SB_ELECTRON" desktop/out/pc-verification
       - name: Profile the extracted package
-        env:
-          SB_PROFILE_SECONDS: '35'
-        run: node desktop/profile.mjs "$env:SB_ELECTRON" desktop/out/performance.json
+        run: node desktop/profile.mjs "$env:SB_ELECTRON" desktop/out/performance.json 35
       - name: Assemble and check itch.io and Steam depot candidates
         run: |
           node desktop/storefront.mjs
@@ -114,6 +112,18 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+      - name: Index versioned Windows, web and Swift Playgrounds candidates
+        run: node desktop/release-index.mjs
+      - name: Archive multi-platform candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: SignalBreak-unpublished-rc
+          path: |
+            desktop/out/candidate
+            docs/pc-publication
+            storefront/*.md
+          if-no-files-found: error
+          compression-level: 0
       - name: Archive private storefront packages
         uses: actions/upload-artifact@v4
         with:
