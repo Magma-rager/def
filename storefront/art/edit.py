@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as work:
     filters.append(f"[game]subtitles='{temporary_captions}':force_style='{style}'[captions]")
     filters.append('[2:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1,format=yuv420p,trim=duration=3,fade=t=out:st=2.65:d=0.35[logo]')
     filters.append('[captions][logo]concat=n=2:v=1:a=0[v]')
-    filters.append(f'[music]afade=d=0.25,afade=t=out:st={offset-.55}:d=0.5,apad=pad_dur=3[a]')
+    filters.append(f'[music]afade=d=0.25,afade=t=out:st={offset-.55}:d=0.5,apad=pad_dur=3,loudnorm=I=-16:LRA=8:TP=-1.5[a]')
     run('-i',capture/'gameplay-source.mp4','-itsoffset','0.10','-i',capture/'gameplay-mix.webm',
         '-loop',1,'-framerate',30,'-i',args.capsules.resolve()/'steam-main.jpg',
         '-filter_complex_threads',2,'-filter_complex',';'.join(filters),

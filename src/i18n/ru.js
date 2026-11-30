@@ -13,6 +13,8 @@ const ui = {
   'Choose one': 'Выберите одну карту',
   'Available route': 'Доступный путь',
   'Travelled route': 'Пройденный путь',
+  'Compare cards': 'Сравнение карт',
+  'Select a card to read its effect alongside a similar card in your deck.': 'Выберите карту, чтобы сравнить её эффект с похожей картой в вашей колоде.',
   'In your deck: {card}': 'В вашей колоде: {card}',
   "Minimize": "Свернуть",
   "Maximize or restore": "Развернуть или восстановить",

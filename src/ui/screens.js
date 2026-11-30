@@ -304,7 +304,7 @@ export function rewardScreen(app, root) {
   if (!p.scrapTaken) { run.takeReward('scrap'); app.save(); }
   let sel = null;
   const cards = h('div', { class: 'reward-cards' });
-  const compare = app.desktop ? h('aside', { class: 'reward-comparison', hidden: true }) : null;
+  const compare = app.desktop ? h('aside', { class: 'reward-comparison', 'aria-live': 'polite' }) : null;
   const takeBtn = btn(t('Take card'), () => {
     if (sel === null) return;
     run.takeReward('card', sel);
@@ -329,7 +329,10 @@ export function rewardScreen(app, root) {
     if (compare) {
       clear(compare);
       const pick = !p.cardTaken && sel !== null ? p.cards[sel] : null;
-      compare.hidden = !pick;
+      compare.hidden = p.cardTaken || p.cards.length === 0;
+      if (!pick && !compare.hidden) {
+        compare.append(h('h3', {}, t('Compare cards')), h('p', {}, t('Select a card to read its effect alongside a similar card in your deck.')));
+      }
       if (pick) {
         const def = CARDS[pick.id];
         const owned = run.d.deck.find((card) => card.id === pick.id)
