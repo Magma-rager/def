@@ -1,0 +1,91 @@
+name: Verify an encrypted Windows beta download
+
+on:
+  push:
+    branches: [claude/adoring-newton-e9l4sf]
+    paths: ['.github/workflows/windows-beta-mirror-handoff.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  handoff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Obtain and encrypt the exact unpublished beta ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ vars.MIRROR_SITE_URL || format('https://{0}.website.yandexcloud.net/', vars.MIRROR_BUCKET) }}
+        shell: bash
+        run: |
+          BETA_DIR="$RUNNER_TEMP/signalbreak-beta"
+          mkdir -p "$BETA_DIR"
+          echo "BETA_DIR=$BETA_DIR" >> "$GITHUB_ENV"
+          gh release view pc-candidate-0.2.19-r3 --json isDraft --jq .isDraft | grep -qx true
+          gh release download pc-candidate-0.2.19-r3 --pattern 'SignalBreak-0.2.19-Windows-beta.zip' --dir "$BETA_DIR"
+          node .github/beta-transfer/prepare.mjs "$BETA_DIR/SignalBreak-0.2.19-Windows-beta.zip" "$SITE" "$BETA_DIR"
+          jq -r '.url | split("#") | last | "::add-mask::" + .' "$BETA_DIR/receipt.json"
+      - name: Store only the ciphertext and downloader on the established mirror
+        env:
+          BUCKET: ${{ vars.MIRROR_BUCKET }}
+          ENDPOINT: ${{ vars.MIRROR_ENDPOINT || 'https://storage.yandexcloud.net' }}
+          AWS_DEFAULT_REGION: ${{ vars.MIRROR_REGION || 'ru-central1' }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.MIRROR_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.MIRROR_SECRET }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        shell: bash
+        run: |
+          test -n "$BUCKET"
+          AWS_ACCESS_KEY_ID=$(printf '%s' "$AWS_ACCESS_KEY_ID" | tr -d '[:space:]')
+          AWS_SECRET_ACCESS_KEY=$(printf '%s' "$AWS_SECRET_ACCESS_KEY" | tr -d '[:space:]')
+          echo "::add-mask::$AWS_SECRET_ACCESS_KEY"
+          export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+          prefix=$(jq -r '.prefix' "$BETA_DIR/receipt.json")
+          [[ "$prefix" =~ ^private-beta/[a-f0-9]{24}/$ ]]
+          aws s3 cp --recursive "$BETA_DIR/web/" "s3://$BUCKET/$prefix" \
+            --endpoint-url "$ENDPOINT" --cache-control 'private, no-store' --only-show-errors
+      - name: Open the exact handoff link in Chrome and verify the saved ZIP
+        shell: bash
+        run: |
+          npm install --prefix "$BETA_DIR/browser" --ignore-scripts --no-audit --no-fund playwright@1.65.1
+          node .github/beta-transfer/verify.mjs "$BETA_DIR/browser/node_modules/playwright/index.mjs" "$BETA_DIR"
+      - name: Return only the encrypted receipt
+        shell: bash
+        run: |
+          cat > "$BETA_DIR/recipient.pem" <<'CERTIFICATE'
+          -----BEGIN CERTIFICATE-----
+          MIIEQDCCAqigAwIBAgITQ0ZAc1x+nX60ub9T/JhQQV6bvDANBgkqhkiG9w0BAQsF
+          ADAwMS4wLAYDVQQDDCVTSUdOQUwgQlJFQUsgZW5jcnlwdGVkIG1pcnJvciByZWNl
+          aXB0MB4XDTI2MTEzMDEyMDMyMVoXDTI2MTIwMTEyMDMyMVowMDEuMCwGA1UEAwwl
+          U0lHTkFMIEJSRUFLIGVuY3J5cHRlZCBtaXJyb3IgcmVjZWlwdDCCAaIwDQYJKoZI
+          hvcNAQEBBQADggGPADCCAYoCggGBAKsfEk85KnH1EGPmrlBVfp5t2CPjTsUKvbBI
+          pWiUs15EQT6iUj4BcBW/LxpQCrvjo7XV1010EA8Cmnb/H5WJnO/GAma/39B+7PQE
+          45QsZ8yd7K9sNO+Jrtb7k9kqh0ssFxKeSdXAWFZRABljLpLnrw3jTle7ewpqeIKq
+          nQTYrzTSJHHVW9qbJDgenXMPgac1uxVurluKvncrZ0Xz3wpnrNNvYOD6hfzOIoG3
+          PemLS6gRdCvVVzf6t8m6UlrEjm3jmiH2cqeV5tHmDRYljJ0CzqC4vdT59EFs8pUr
+          ZX+I+2nydFm6l50yLtjhc7L4LyKEVT8hSwhWWp6OhpL0oFg/to87jPs0S4r44NQ6
+          NJVF1Tm4QplUAQ+LlHkE8HrvLjeqCGC1lhulRPAN3Ub7JS2APjY8neCFvR9T5S0e
+          tteF49KXtP32iQfvAHStJX+mgGUdW/bFzrytv49b9Oa/HZ4Z3rX/x5jqDJua5x3p
+          nVoWci8zwE4vcG56cYMuEfkKpVUSrwIDAQABo1MwUTAdBgNVHQ4EFgQUu8tj1jfW
+          Fytw61sY3yvBJdZ/F5YwHwYDVR0jBBgwFoAUu8tj1jfWFytw61sY3yvBJdZ/F5Yw
+          DwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAV6bEijkK/UcxK7VL
+          TybHuRr/CVX5zXvdy3Y66QdKGEjOIGf608qBxOzz67Fqmkgs8rLF2DG4fanxC7vl
+          KBD9Ip7a/IgxWBiC/3zgoxcL9uTeiedCOes2TZg6u4eihUwGPdoX2tOcCWvnRxCZ
+          V6IURBrOJwPAi61p42rnd+d7nbtyeTDqyImskwWxiuTYl4hChnVWTET/M3+j3Lgz
+          m3K8AUZ0hr5OCz6IjOnYAYVqGbVa12WmQKPQOQoyP27OCVO+q+t4EJQ5ePVwtp0U
+          dwefLVCjGWgsrjtbaxW+50REeyLcrpYJ9wa/excY2dp+1oM4gvRAwMwB1pvcwV7S
+          GeMFK8UE2cnk59JrG2Amzb6/94yA6Cb8gqbvY3khiD4qWwyBk4jg/FVIHK5tgH/B
+          FQYufISTewPkVqIuI9AkUjif2U7/wMeoMiq504fj82ozM+cCR+b4tkvmLkOwpVH1
+          k7mj1X5EKbVRBwUZe8tJH1/1+dvcDvHzepG9eCElxaI/sxiI
+          -----END CERTIFICATE-----
+          CERTIFICATE
+          jq --rawfile markdown "$BETA_DIR/download.md" '. + {markdown:$markdown}' "$BETA_DIR/receipt.json" > "$BETA_DIR/tested.json"
+          openssl cms -encrypt -aes256 -binary -in "$BETA_DIR/tested.json" \
+            -out "$BETA_DIR/receipt.der" -outform DER "$BETA_DIR/recipient.pem"
+          printf '::notice::SB-MIRROR-RECEIPT %s\n' "$(base64 -w0 "$BETA_DIR/receipt.der")"
