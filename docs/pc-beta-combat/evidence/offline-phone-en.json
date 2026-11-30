@@ -1,0 +1,275 @@
+{
+  "label": "G-campaign-en-844",
+  "results": [
+    {
+      "step": "offline-start",
+      "name": "The packaged title starts from its offline cache",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "start",
+      "name": "Campaign began with the selected single relic and standard resources",
+      "ok": true,
+      "detail": "{\"relics\":[\"beta_badge\"],\"hp\":130,\"scrap\":80,\"seed\":792411362}"
+    },
+    {
+      "step": "save-1",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "save-2",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "save-3",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 53,
+      "name": "A three-Act run is finished through the interface (victory recorded)",
+      "ok": true,
+      "detail": "acts 1,2,3, bosses clockwork_regent, protocol_auditor, the_corruptor, battles 17, recorded victory, act 3, bosses clockwork_regent/protocol_auditor/the_corruptor"
+    },
+    {
+      "step": 54,
+      "name": "The ending is shown",
+      "ok": true,
+      "detail": "dialog,map,battle,reward,event,treasure,rest,bossprep,mutation,modal,shop,surgery,credits"
+    },
+    {
+      "step": 55,
+      "name": "The credits roll",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 56,
+      "name": "The results screen is reached",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 57,
+      "name": "Run statistics are shown and match the recorded run (score, floors, deck, combos)",
+      "ok": true,
+      "detail": "CORE STABILIZEDScore 1520Act reached3Floors27Bosses defeatedClockwork Regent, Protocol Auditor, The CorruptorElites0BuildGuard & CounterDeck size31Combos74Perfects42Cash Outs28Finishers23Longest combo"
+    },
+    {
+      "step": "record",
+      "name": "One new campaign is recorded and permanent progress is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 58,
+      "name": "The Museum opens (from the results screen)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 59,
+      "name": "Card/relic discoveries and the EX Combo Journal are recorded",
+      "ok": true,
+      "detail": "9 recipes found"
+    },
+    {
+      "step": 60,
+      "name": "A subsequent run begins with an earned relic and standard resources",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 61,
+      "name": "Persistent unlocks carry over",
+      "ok": true,
+      "detail": "beta_badge,stopwatch_gear,echo_splice,twin_dials,spare_pockets,tower_plate,riveted_ledger,breach_clamp"
+    },
+    {
+      "step": 62,
+      "name": "The previous run was recorded correctly (still the latest record after the new run began)",
+      "ok": true,
+      "detail": "runs recorded 1; latest victory score 1520"
+    },
+    {
+      "step": "offline-end",
+      "name": "The entire campaign and subsequent start remained offline",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "—",
+      "name": "No page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "seen": {
+    "acts": [
+      1,
+      2,
+      3
+    ],
+    "bosses": [
+      "clockwork_regent",
+      "protocol_auditor",
+      "the_corruptor"
+    ],
+    "screens": [
+      "dialog",
+      "map",
+      "battle",
+      "reward",
+      "event",
+      "treasure",
+      "rest",
+      "bossprep",
+      "mutation",
+      "modal",
+      "shop",
+      "surgery",
+      "credits"
+    ],
+    "enemies": [
+      "rush_hound",
+      "wire_jammer",
+      "interference_mite",
+      "churn_snare",
+      "clockwork_regent",
+      "suit_scrambler",
+      "needle_wing",
+      "signal_hound",
+      "phase_lantern",
+      "bulwark_signal",
+      "protocol_auditor",
+      "scrap_overseer",
+      "predator_needle",
+      "the_corruptor"
+    ],
+    "acquisitions": [
+      "hold_the_line",
+      "overpressure",
+      "pocket_watch",
+      "fortress_slam",
+      "iron_oath",
+      "pocket_gauge",
+      "shield_bash",
+      "mend_circuit",
+      "counterweight",
+      "ward_weave",
+      "echo_chamber",
+      "recycler",
+      "hand_off"
+    ]
+  },
+  "progress": [
+    {
+      "atSeconds": 3,
+      "screen": "dialog",
+      "state": {
+        "act": 1,
+        "floors": 0,
+        "battles": 0,
+        "hp": 130,
+        "pending": "story",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 64,
+      "screen": "reward",
+      "state": {
+        "act": 1,
+        "floors": 6,
+        "battles": 4,
+        "hp": 124,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 124,
+      "screen": "reward",
+      "state": {
+        "act": 2,
+        "floors": 10,
+        "battles": 6,
+        "hp": 127,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 187,
+      "screen": "reward",
+      "state": {
+        "act": 2,
+        "floors": 13,
+        "battles": 9,
+        "hp": 130,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 300,
+      "screen": "reward",
+      "state": {
+        "act": 2,
+        "floors": 18,
+        "battles": 12,
+        "hp": 130,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 373,
+      "screen": "reward",
+      "state": {
+        "act": 3,
+        "floors": 22,
+        "battles": 15,
+        "hp": 130,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 469,
+      "screen": "dialog",
+      "state": {
+        "act": 3,
+        "floors": 27,
+        "battles": 17,
+        "hp": 130,
+        "pending": "story",
+        "t": null,
+        "phase": null
+      }
+    }
+  ],
+  "recoveries": [],
+  "seed": 792411362,
+  "starter": "beta_badge",
+  "offline": true,
+  "reloadedActs": [
+    1,
+    2,
+    3
+  ],
+  "disposition": "completed_without_nudge",
+  "errors": []
+}

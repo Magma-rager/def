@@ -1,0 +1,263 @@
+{
+  "label": "G-campaign-ru-1194",
+  "results": [
+    {
+      "step": "start",
+      "name": "Campaign began with the selected single relic and standard resources",
+      "ok": true,
+      "detail": "{\"relics\":[\"beta_badge\"],\"hp\":130,\"scrap\":80,\"seed\":576716143}"
+    },
+    {
+      "step": "save-1",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "save-2",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "save-3",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 53,
+      "name": "A three-Act run is finished through the interface (victory recorded)",
+      "ok": true,
+      "detail": "acts 1,2,3, bosses clockwork_regent, mirror_array, the_corruptor, battles 18, recorded victory, act 3, bosses clockwork_regent/mirror_array/the_corruptor"
+    },
+    {
+      "step": 54,
+      "name": "The ending is shown",
+      "ok": true,
+      "detail": "dialog,map,battle,reward,event,rest,bossprep,mutation,modal,treasure,credits"
+    },
+    {
+      "step": 55,
+      "name": "The credits roll",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 56,
+      "name": "The results screen is reached",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 57,
+      "name": "Run statistics are shown and match the recorded run (score, floors, deck, combos)",
+      "ok": true,
+      "detail": "ЯДРО СТАБИЛИЗИРОВАНООчки: 1580Достигнут акт3Этажи27Боссов поверженоЧасовой Регент, Зеркальный массив, ИскажательЭлитные бои3БилдВыплатыРазмер колоды30Комбо92Безупречные34Выплаты48Добивания16Длиннейшее"
+    },
+    {
+      "step": "record",
+      "name": "One new campaign is recorded and permanent progress is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 58,
+      "name": "The Museum opens (from the results screen)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 59,
+      "name": "Card/relic discoveries and the EX Combo Journal are recorded",
+      "ok": true,
+      "detail": "9 recipes found"
+    },
+    {
+      "step": 60,
+      "name": "A subsequent run begins with an earned relic and standard resources",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 61,
+      "name": "Persistent unlocks carry over",
+      "ok": true,
+      "detail": "beta_badge,stopwatch_gear,echo_splice,twin_dials,tower_plate,riveted_ledger,breach_clamp"
+    },
+    {
+      "step": 62,
+      "name": "The previous run was recorded correctly (still the latest record after the new run began)",
+      "ok": true,
+      "detail": "runs recorded 1; latest victory score 1580"
+    },
+    {
+      "step": "—",
+      "name": "No page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "seen": {
+    "acts": [
+      1,
+      2,
+      3
+    ],
+    "bosses": [
+      "clockwork_regent",
+      "mirror_array",
+      "the_corruptor"
+    ],
+    "screens": [
+      "dialog",
+      "map",
+      "battle",
+      "reward",
+      "event",
+      "rest",
+      "bossprep",
+      "mutation",
+      "modal",
+      "treasure",
+      "credits"
+    ],
+    "enemies": [
+      "rush_hound",
+      "wire_jammer",
+      "hound_mother",
+      "interference_mite",
+      "foundry_warden",
+      "clockwork_regent",
+      "suit_scrambler",
+      "needle_wing",
+      "bulwark_signal",
+      "latch_wisp",
+      "signal_hound",
+      "archive_censor",
+      "mirror_array",
+      "scrap_overseer",
+      "predator_needle",
+      "vector_winch",
+      "the_corruptor"
+    ],
+    "acquisitions": [
+      "scrapline",
+      "cache_hook",
+      "mend_circuit",
+      "clean_exit",
+      "low_gear",
+      "overture",
+      "counterweight",
+      "tally_mark",
+      "hold_the_line",
+      "dead_drop",
+      "final_notice",
+      "jam_breaker"
+    ]
+  },
+  "progress": [
+    {
+      "atSeconds": 3,
+      "screen": "dialog",
+      "state": {
+        "act": 1,
+        "floors": 0,
+        "battles": 0,
+        "hp": 130,
+        "pending": "story",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 64,
+      "screen": "map",
+      "state": {
+        "act": 1,
+        "floors": 4,
+        "battles": 3,
+        "hp": 116,
+        "pending": null,
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 143,
+      "screen": "reward",
+      "state": {
+        "act": 1,
+        "floors": 9,
+        "battles": 6,
+        "hp": 101,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 217,
+      "screen": "reward",
+      "state": {
+        "act": 2,
+        "floors": 15,
+        "battles": 10,
+        "hp": 97,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 310,
+      "screen": "reward",
+      "state": {
+        "act": 2,
+        "floors": 18,
+        "battles": 12,
+        "hp": 121,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 373,
+      "screen": "reward",
+      "state": {
+        "act": 3,
+        "floors": 21,
+        "battles": 15,
+        "hp": 120,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 512,
+      "screen": "dialog",
+      "state": {
+        "act": 3,
+        "floors": 27,
+        "battles": 18,
+        "hp": 130,
+        "pending": "story",
+        "t": null,
+        "phase": null
+      }
+    }
+  ],
+  "recoveries": [],
+  "seed": 576716143,
+  "starter": "beta_badge",
+  "offline": false,
+  "reloadedActs": [
+    1,
+    2,
+    3
+  ],
+  "disposition": "completed_without_nudge",
+  "errors": []
+}

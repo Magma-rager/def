@@ -1,0 +1,37 @@
+{
+  "checks": [
+    {
+      "label": "Historical counters and Journal survive",
+      "passed": true
+    },
+    {
+      "label": "Recorded victory migrated, undocumented mastery stays absent",
+      "passed": true
+    },
+    {
+      "label": "Historical starting options survive",
+      "passed": true,
+      "detail": 3
+    },
+    {
+      "label": "Historical active run continues with migrated deck and identity",
+      "passed": true
+    },
+    {
+      "label": "Newly finalized history and historical history both survive",
+      "passed": true
+    },
+    {
+      "label": "No page errors",
+      "passed": true,
+      "detail": []
+    }
+  ],
+  "errors": [],
+  "mode": "historical",
+  "lang": "ru",
+  "viewport": {
+    "width": 1194,
+    "height": 834
+  }
+}

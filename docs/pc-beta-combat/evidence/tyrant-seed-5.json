@@ -1,0 +1,228 @@
+{
+  "label": "G-campaign-en-844",
+  "results": [
+    {
+      "step": "start",
+      "name": "Campaign began with the selected single relic and standard resources",
+      "ok": true,
+      "detail": "{\"relics\":[\"beta_badge\"],\"hp\":130,\"scrap\":80,\"seed\":5}"
+    },
+    {
+      "step": "save-1",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "save-2",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "save-3",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 53,
+      "name": "A three-Act run is finished through the interface (victory recorded)",
+      "ok": true,
+      "detail": "acts 1,2,3, bosses scrap_tyrant, mirror_array, signalbreak_core, battles 19, recorded victory, act 3, bosses scrap_tyrant/mirror_array/signalbreak_core"
+    },
+    {
+      "step": 54,
+      "name": "The ending is shown",
+      "ok": true,
+      "detail": "dialog,map,battle,reward,surgery,rest,modal,bossprep,mutation,event,shop,treasure,credits"
+    },
+    {
+      "step": 55,
+      "name": "The credits roll",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 56,
+      "name": "The results screen is reached",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 57,
+      "name": "Run statistics are shown and match the recorded run (score, floors, deck, combos)",
+      "ok": true,
+      "detail": "CORE STABILIZEDScore 1640Act reached3Floors27Bosses defeatedScrap Tyrant, Mirror Array, Signalbreak CoreElites3BuildGuard & CounterDeck size32Combos157Perfects71Cash Outs48Finishers28Longest combo10 c"
+    },
+    {
+      "step": "record",
+      "name": "One new campaign is recorded and permanent progress is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 58,
+      "name": "The Museum opens (from the results screen)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 59,
+      "name": "Card/relic discoveries and the EX Combo Journal are recorded",
+      "ok": true,
+      "detail": "13 recipes found"
+    },
+    {
+      "step": 60,
+      "name": "A subsequent run begins with an earned relic and standard resources",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 61,
+      "name": "Persistent unlocks carry over",
+      "ok": true,
+      "detail": "beta_badge,stopwatch_gear,echo_splice,ladder_rungs,twin_dials,spare_pockets,tower_plate,riveted_ledger,breach_clamp"
+    },
+    {
+      "step": 62,
+      "name": "The previous run was recorded correctly (still the latest record after the new run began)",
+      "ok": true,
+      "detail": "runs recorded 2; latest victory score 1640"
+    },
+    {
+      "step": "—",
+      "name": "No page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "seen": {
+    "acts": [
+      1,
+      2,
+      3
+    ],
+    "bosses": [
+      "scrap_tyrant",
+      "mirror_array",
+      "signalbreak_core"
+    ],
+    "screens": [
+      "dialog",
+      "map",
+      "battle",
+      "reward",
+      "surgery",
+      "rest",
+      "modal",
+      "bossprep",
+      "mutation",
+      "event",
+      "shop",
+      "treasure",
+      "credits"
+    ],
+    "enemies": [
+      "rush_hound",
+      "interference_mite",
+      "churn_snare",
+      "foundry_warden",
+      "wire_jammer",
+      "hound_mother",
+      "scrap_tyrant",
+      "latch_wisp",
+      "signal_hound",
+      "phase_lantern",
+      "archive_censor",
+      "needle_wing",
+      "bulwark_signal",
+      "suit_scrambler",
+      "mirror_array",
+      "predator_needle",
+      "scrap_overseer",
+      "signalbreak_core"
+    ],
+    "acquisitions": [
+      "fortress_slam",
+      "downshift",
+      "jam_breaker",
+      "shuffle_step",
+      "dead_drop",
+      "brace_up",
+      "iron_oath",
+      "shield_bash",
+      "pocket_watch",
+      "counterweight",
+      "scrapline_b",
+      "ward_weave",
+      "scrap_feed"
+    ]
+  },
+  "progress": [
+    {
+      "atSeconds": 1,
+      "screen": "dialog",
+      "state": {
+        "act": 1,
+        "floors": 0,
+        "battles": 0,
+        "hp": 130,
+        "pending": "story",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 61,
+      "screen": "reward",
+      "state": {
+        "act": 1,
+        "floors": 9,
+        "battles": 7,
+        "hp": 121,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 145,
+      "screen": "reward",
+      "state": {
+        "act": 2,
+        "floors": 18,
+        "battles": 13,
+        "hp": 130,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 207,
+      "screen": "reward",
+      "state": {
+        "act": 3,
+        "floors": 25,
+        "battles": 18,
+        "hp": 130,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    }
+  ],
+  "recoveries": [],
+  "seed": 5,
+  "starter": "beta_badge",
+  "offline": false,
+  "reloadedActs": [
+    1,
+    2,
+    3
+  ],
+  "disposition": "completed_without_nudge",
+  "errors": []
+}

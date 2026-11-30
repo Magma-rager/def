@@ -1,0 +1,4 @@
+{"checkout":"0.2.19","kind":"cashout","damage":47,"seconds":1.8,"damagePerSecond":26.1,"momentum":6,"guard":6,"payout":20,"recipes":["quick_settlement"]}
+{"checkout":"0.2.19","kind":"perfect","damage":50,"seconds":2.4,"damagePerSecond":20.8,"momentum":8,"guard":0,"recipes":["straight_circuit","cross_current"]}
+{"checkout":"0.2.20","kind":"cashout","damage":42,"seconds":1.8,"damagePerSecond":23.3,"momentum":6,"guard":0,"payout":16,"recipes":["quick_settlement"]}
+{"checkout":"0.2.20","kind":"perfect","damage":50,"seconds":2.4,"damagePerSecond":20.8,"momentum":8,"guard":0,"recipes":["straight_circuit","cross_current"]}

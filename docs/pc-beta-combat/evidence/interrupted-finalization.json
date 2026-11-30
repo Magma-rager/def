@@ -1,0 +1,24 @@
+{
+  "checks": [
+    {
+      "label": "Failure surfaced after one profile commit and retained the pending save",
+      "passed": true
+    },
+    {
+      "label": "Reload completes the interrupted victory once and keeps the award",
+      "passed": true
+    },
+    {
+      "label": "No page errors",
+      "passed": true,
+      "detail": []
+    }
+  ],
+  "errors": [],
+  "mode": "recovery",
+  "lang": "en",
+  "viewport": {
+    "width": 844,
+    "height": 390
+  }
+}
