@@ -1,6 +1,6 @@
 # SIGNAL//BREAK
 
-A single-player, real-time, party-based roguelite deckbuilding JRPG. The 0.2.21 PC beta candidate is played in landscape. See the [release notes](docs/RELEASE_NOTES.md), the [0.2.20 combat and verification report](docs/pc-beta-combat/REPORT.md), the [Windows beta guide](docs/pc-publication/BETA.en.md) and the [PC publication report](docs/pc-publication/REPORT.md).
+A single-player, real-time, party-based roguelite deckbuilding JRPG. The 0.2.21 PC beta candidate is played in landscape. See the [0.2.21 creative touches report](docs/creative-touches.md), [release notes](docs/RELEASE_NOTES.md), the [0.2.20 combat report](docs/pc-beta-combat/REPORT.md) and the [Windows beta guide](docs/pc-publication/BETA.en.md).
 
 Granraku, a cynical trash-game hunter, enters a malfunctioning experimental card RPG and discovers that its "deprecated" **Relay** combat system is brilliant. Three heroes share one deck and one six-card hand. Combos of neutral basic attacks climbing into a hero's artes resolve in real time while enemies keep acting on their ATB bars.
 

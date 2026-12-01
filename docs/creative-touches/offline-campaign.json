@@ -1,0 +1,302 @@
+{
+  "label": "G-campaign-en-1180",
+  "results": [
+    {
+      "step": "offline-start",
+      "name": "The desktop package starts from bundled files offline",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "start",
+      "name": "Campaign began with the selected single relic and standard resources",
+      "ok": true,
+      "detail": "{\"relics\":[\"beta_badge\"],\"hp\":130,\"scrap\":80,\"seed\":922745680}"
+    },
+    {
+      "step": "save-1",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "save-2",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "save-3",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 53,
+      "name": "A three-Act run is finished through the interface (victory recorded)",
+      "ok": true,
+      "detail": "acts 1,2,3, bosses clockwork_regent, mirror_array, signalbreak_core, battles 20, recorded victory, act 3, bosses clockwork_regent/mirror_array/signalbreak_core"
+    },
+    {
+      "step": 54,
+      "name": "The ending is shown",
+      "ok": true,
+      "detail": "dialog,map,battle,reward,event,modal,rest,bossprep,mutation,surgery,credits"
+    },
+    {
+      "step": 55,
+      "name": "The credits roll",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 56,
+      "name": "The results screen is reached",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 57,
+      "name": "Run statistics are shown and match the recorded run (score, floors, deck, combos)",
+      "ok": true,
+      "detail": "CORE STABILIZEDScore 1560Act reached3Floors27Bosses defeatedClockwork Regent, Mirror Array, Signalbreak CoreElites1BuildInterference ExploitDeck size32Combos96Perfects52Cash Outs33Finishers34Longest c"
+    },
+    {
+      "step": "record",
+      "name": "One new campaign is recorded and permanent progress is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 58,
+      "name": "The Museum opens (from the results screen)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 59,
+      "name": "Card/relic discoveries and the EX Combo Journal are recorded",
+      "ok": true,
+      "detail": "12 recipes found"
+    },
+    {
+      "step": 60,
+      "name": "A subsequent run begins with an earned relic and standard resources",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 61,
+      "name": "Persistent unlocks carry over",
+      "ok": true,
+      "detail": "beta_badge,stopwatch_gear,echo_splice,twin_dials,tower_plate,riveted_ledger,breach_clamp"
+    },
+    {
+      "step": 62,
+      "name": "The previous run was recorded correctly (still the latest record after the new run began)",
+      "ok": true,
+      "detail": "runs recorded 1; latest victory score 1560"
+    },
+    {
+      "step": "offline-end",
+      "name": "The entire campaign and subsequent start remained offline",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "desktop-normal-route",
+      "name": "The desktop campaign finished without a recovery nudge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "—",
+      "name": "No page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "desktop-quit",
+      "name": "The desktop process closes after saving the subsequent run",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "seen": {
+    "acts": [
+      1,
+      2,
+      3
+    ],
+    "bosses": [
+      "clockwork_regent",
+      "mirror_array",
+      "signalbreak_core"
+    ],
+    "screens": [
+      "dialog",
+      "map",
+      "battle",
+      "reward",
+      "event",
+      "modal",
+      "rest",
+      "bossprep",
+      "mutation",
+      "surgery",
+      "credits"
+    ],
+    "enemies": [
+      "rush_hound",
+      "wire_jammer",
+      "churn_snare",
+      "interference_mite",
+      "clockwork_regent",
+      "latch_wisp",
+      "signal_hound",
+      "suit_scrambler",
+      "needle_wing",
+      "phase_lantern",
+      "archive_censor",
+      "mirror_array",
+      "vector_winch",
+      "scrap_overseer",
+      "iron_maw",
+      "predator_needle",
+      "signalbreak_core"
+    ],
+    "acquisitions": [
+      "scrapline",
+      "signal_boost",
+      "crosscut",
+      "cache_hook",
+      "signal_case",
+      "downshift",
+      "thermal_lance",
+      "step_up",
+      "kindling",
+      "breach_payload",
+      "static_bloom",
+      "fault_finder",
+      "spare_parts",
+      "capstone"
+    ]
+  },
+  "progress": [
+    {
+      "atSeconds": 5,
+      "screen": "dialog",
+      "state": {
+        "act": 1,
+        "floors": 0,
+        "battles": 0,
+        "hp": 130,
+        "pending": "story",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 69,
+      "screen": "reward",
+      "state": {
+        "act": 1,
+        "floors": 6,
+        "battles": 5,
+        "hp": 110,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 135,
+      "screen": "reward",
+      "state": {
+        "act": 2,
+        "floors": 10,
+        "battles": 7,
+        "hp": 123,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 210,
+      "screen": "reward",
+      "state": {
+        "act": 2,
+        "floors": 15,
+        "battles": 11,
+        "hp": 119,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 297,
+      "screen": "reward",
+      "state": {
+        "act": 2,
+        "floors": 18,
+        "battles": 13,
+        "hp": 126,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 379,
+      "screen": "reward",
+      "state": {
+        "act": 3,
+        "floors": 21,
+        "battles": 16,
+        "hp": 101,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 456,
+      "screen": "reward",
+      "state": {
+        "act": 3,
+        "floors": 25,
+        "battles": 19,
+        "hp": 100,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 573,
+      "screen": "dialog",
+      "state": {
+        "act": 3,
+        "floors": 27,
+        "battles": 20,
+        "hp": 111,
+        "pending": "story",
+        "t": null,
+        "phase": null
+      }
+    }
+  ],
+  "recoveries": [],
+  "seed": 922745680,
+  "starter": "beta_badge",
+  "offline": true,
+  "reloadedActs": [
+    1,
+    2,
+    3
+  ],
+  "disposition": "completed_without_nudge",
+  "errors": []
+}
