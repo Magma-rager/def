@@ -126,7 +126,7 @@ export function titleScreen(app, root) {
   };
   function enter() {
     if (!app.titlePrompt) return;
-    app.titlePrompt = false;
+    app.finishIntro();
     update();
     window.removeEventListener('keydown', key);
     el.classList.add('title-entered');

@@ -44,13 +44,19 @@ jobs:
           }
       - name: Build the desktop ZIP twice and compare checksums
         run: |
-          npm --prefix desktop run package -- win32 x64
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          function Package-Desktop($log) {
+            npm --prefix desktop run package -- win32 x64 2>&1 | Tee-Object $log
+            if ($LASTEXITCODE -ne 0) {
+              $tail = Get-Content $log -Tail 18
+              Write-Output "::error::$($tail -join ' | ')"
+              exit 1
+            }
+          }
+          Package-Desktop package-first.log
           $archive = (Get-ChildItem desktop/out/SignalBreak-*-Windows-x64.zip).FullName
           $length = (Get-Item $archive).Length
           $hash = (Get-FileHash $archive -Algorithm SHA256).Hash
-          npm --prefix desktop run package -- win32 x64
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Package-Desktop package-second.log
           if ((Get-Item $archive).Length -ne $length -or (Get-FileHash $archive -Algorithm SHA256).Hash -ne $hash) {
             throw 'The two clean package runs produced different ZIPs.'
           }

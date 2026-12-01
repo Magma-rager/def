@@ -83,7 +83,8 @@ try {
   await button(page, 'Cancel').click();
   check('Cancelling import leaves the desktop profile intact', await page.evaluate(() => !window.__sb.hasSave()));
   await button(page, 'Import save').click();
-  await button(page, 'Replace save').click();
+  await Promise.all([page.waitForEvent('load'), button(page, 'Replace save').click()]);
+  await enterMenu(page);
   await button(page, 'Continue').waitFor();
   check('Browser import restores the genuine Museum, checkpoint and settings', await page.evaluate(({ run, meta }) =>
     window.__sb.meta.wins === meta.wins && window.__sb.settings.muted &&

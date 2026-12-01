@@ -21,6 +21,7 @@ if (!['win32', 'linux'].includes(platform) || arch !== 'x64') {
 }
 const desktop = JSON.parse(await fs.readFile(path.join(base, 'package.json'), 'utf8'));
 if (desktop.version !== VERSION) throw new Error('Desktop package version must match the game.');
+const electronChecksums = JSON.parse(await fs.readFile(path.join(base, 'node_modules/electron/checksums.json'), 'utf8'));
 const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'signalbreak-build-'));
 try {
   const dist = path.join(temp, 'web');
@@ -40,6 +41,7 @@ try {
   const [installed] = await packager({
     dir: stage, out, platform, arch, overwrite: true, asar: true,
     name: 'SignalBreak', executableName: 'SignalBreak', electronVersion: desktop.devDependencies.electron,
+    download: { checksums: electronChecksums },
     appVersion: VERSION, buildVersion: VERSION,
     ...(platform === 'win32' ? { icon: path.join(base, 'icon.ico'), win32metadata: {
       CompanyName: 'Magma-rager', FileDescription: 'SIGNAL//BREAK', ProductName: 'SIGNAL//BREAK',

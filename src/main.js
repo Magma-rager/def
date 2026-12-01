@@ -28,6 +28,7 @@ const RELIC_ICON = {
 
 // Deck order: basic attacks, artes (by hero), support, Glitch; then rank.
 const CAT_ORDER = { basic: 0, arte: 1, support: 2, junk: 3 };
+const INTRO_KEY = 'signalbreak.intro.v1';
 function sortDeck(run) {
   return run.d.deck.slice().sort((a, b) => CAT_ORDER[CARDS[a.id].category] - CAT_ORDER[CARDS[b.id].category]
     || String(CARDS[a.id].owner || '').localeCompare(String(CARDS[b.id].owner || '')) || run.effRank(a) - run.effRank(b));
@@ -367,13 +368,21 @@ class App {
   toTitle() {
     this.closeAllModals();
     this.run = null;
-    this.titlePrompt = false;
+    this.finishIntro();
     this.show(S.titleScreen);
+  }
+
+  finishIntro() {
+    this.titlePrompt = false;
+    try { sessionStorage.setItem(INTRO_KEY, 'complete'); } catch { /* the in-memory state still works */ }
   }
 
   start() {
     this.preloadFonts();
-    this.show(S.startupBrand, () => {
+    let introComplete = false;
+    try { introComplete = sessionStorage.getItem(INTRO_KEY) === 'complete'; } catch { /* show the cold launch */ }
+    if (introComplete) this.show(S.titleScreen);
+    else this.show(S.startupBrand, () => {
       this.titlePrompt = true;
       this.show(S.titleScreen);
     });

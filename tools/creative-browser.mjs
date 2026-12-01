@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { enterMenu } from './lib/enter-menu.mjs';
 import { RU } from '../src/i18n/ru.js';
 import { SCENES } from '../src/data/story.js';
 
@@ -104,7 +103,9 @@ try {
   await page.waitForTimeout(900);
   await shot(page, '05-relay-homage.png');
   await page.reload();
-  await enterMenu(page);
+  await page.locator('.title-menu').waitFor();
+  check(!(await splash.count()) && !(await page.locator('.title-entry').isVisible()),
+    'Reload within the same tab returns directly to the menu');
   await name(page, 'Continue').click();
   await page.locator('.reward-cards').waitFor();
   check(!(await dialogue.count()) && await page.evaluate(() => window.__sb.meta.relayHomageSeen),
