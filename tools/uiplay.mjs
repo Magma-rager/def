@@ -1,6 +1,7 @@
 // UI-level integration test: plays the game ONLY through DOM interactions (taps/clicks/swipes)
 // from the title screen until the run ends or the time budget runs out.
 // Usage: node tools/uiplay.mjs [width] [height] [minutes] [targetAct]
+import { enterMenu } from './lib/enter-menu.mjs';
 import { createRequire } from 'node:module';
 import { uiDecision, uiPerform } from './lib/uibot.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -12,6 +13,7 @@ const errs = [];
 p.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message + '\n' + e.stack));
 p.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errs.push(m.text()); });
 await p.goto('http://localhost:8123/index.html');
+await enterMenu(p);
 await p.waitForTimeout(400);
 // make the bot survive long enough to traverse acts: give it god-mode party HP through settings? No: play fair.
 const log = [];

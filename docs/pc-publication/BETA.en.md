@@ -1,4 +1,4 @@
-# SIGNAL//BREAK Windows beta · 0.2.20
+# SIGNAL//BREAK Windows beta · 0.2.21
 
 1. Check the supplied SHA-256 checksum. Extract the entire Windows x64 ZIP and run `SignalBreak.exe` from the resulting folder. Keep all files beside it. The candidate is unsigned. Obtain it from the project release owner or the matching repository build.
 2. From **New Run**, select a starting relic. Enter an available map node. Click cards to attack or use support. Select the intended enemy, then send ascending attack ranks from a ready hero. Spend Momentum on Artes. Relay to another available hero or Cash Out to end a running chain.

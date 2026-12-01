@@ -9,6 +9,7 @@
 //  14 that hero's arte · 15 win · 16 compatible reward · 17 save, reload, Continue
 //
 // Usage: node tools/accept4.mjs [outDir] [lang=en] [WxH=844x390]   (needs npm run serve on port 8123)
+import { enterMenu } from './lib/enter-menu.mjs';
 import { SAVE_VERSION } from '../src/engine/run.js';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -36,6 +37,7 @@ const shot = (name) => p.screenshot({ path: `${out}/${LANG}-${W}-${name}.png` })
 const wait = (ms) => p.waitForTimeout(ms);
 
 await p.goto(URL);
+await enterMenu(p);
 await p.waitForFunction(() => window.__sb);
 await p.evaluate(() => document.fonts.ready);
 await p.evaluate(() => { const a = window.__sb; a.meta.tutorialDone = true; a.saveMeta(); a.startFixtureRun('beta_badge', 1); });
@@ -248,6 +250,7 @@ await wait(500);
 const snap = () => p.evaluate(() => { const d = window.__sb.run.d; return JSON.stringify({ v: d.version, deck: d.deck, hp: d.hp, maxHp: d.maxHp, scrap: d.scrap, relics: d.relics, path: d.path, pending: d.pending, map: d.map }); });
 const before17 = await snap();
 await p.reload();
+await enterMenu(p);
 await p.waitForFunction(() => window.__sb);
 await wait(600);
 await p.getByRole('button', { name: L('Continue'), exact: true }).click();

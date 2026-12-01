@@ -9,6 +9,7 @@
 // and locked fixtures and renders the actual screens at a caller-selected size.
 // "loadouts" seeds earned achievements for selector coverage. "recovery" injects one failed
 // active-run deletion after the profile write, using a captured pending Phase 8 victory.
+import { enterMenu } from './lib/enter-menu.mjs';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { RU } from '../src/i18n/ru.js';
@@ -32,7 +33,7 @@ page.setDefaultTimeout(6500);
 page.on('pageerror', (e) => state.errors.push(e.message));
 const ev = (fn, arg) => page.evaluate(fn, arg);
 const loc = (selector) => page.locator(selector).first();
-const title = () => loc('.title-menu').waitFor();
+const title = () => enterMenu(page);
 const touch = async (selector) => loc(selector).tap();
 const button = (label, area = page, l = lang) => area.getByRole('button', { name: translate(label, l), exact: true }).first();
 const tap = async (label, area, l) => button(label, area, l).tap();
@@ -116,6 +117,7 @@ async function historical() {
     localStorage.setItem('signalbreak.settings.v1', JSON.stringify({ lang }));
   }, { meta: before, run, lang });
   await page.reload();
+  await enterMenu(page);
   await title();
   const m = await readMeta();
   verify('Historical counters and Journal survive', m.totalRuns === before.totalRuns && m.wins === before.wins &&
@@ -135,6 +137,7 @@ async function historical() {
     loaded.deck.every((card, i) => card.uid === run.deck[i].uid && JSON.stringify(card) === JSON.stringify(expected[i])));
   await clickAbandon();
   await page.reload();
+  await enterMenu(page);
   await title();
   const after = await readMeta();
   verify('Newly finalized history and historical history both survive', after.progress.abandoned === 1 &&
@@ -181,6 +184,7 @@ async function recovery() {
   const run = JSON.parse(fs.readFileSync(new URL('../tests/fixtures/save-v6-0.2.8-gameover.json', import.meta.url)));
   await ev((run) => localStorage.setItem('signalbreak.run.v3', JSON.stringify(run)), run);
   await page.reload();
+  await enterMenu(page);
   await title();
   await ev(() => {
     const remove = Storage.prototype.removeItem;
@@ -202,6 +206,7 @@ async function recovery() {
   }));
   await shot('retry');
   await page.reload();
+  await enterMenu(page);
   await title();
   await tap('Continue');
   await tap('Continue', page.locator('.credits'));
@@ -297,6 +302,7 @@ async function ui() {
   await dismissStory();
   await shot('defeat-progress');
   await page.reload();
+  await enterMenu(page);
   await title();
   await museum('Achievements');
   await loc('.achievement-filter').selectOption('earned');
@@ -314,6 +320,7 @@ async function ui() {
   verify('Selecting Ledger legitimately discovers it', (await readMeta()).relicsFound.includes('riveted_ledger'));
   const original = await ev(() => window.__sb.run.d.progress.id);
   await page.reload();
+  await enterMenu(page);
   await tap('Continue');
   await dismissStory();
   verify('Continue preserves the starter and run identity', await ev((orig) => window.__sb.run.d.relics.join() === 'riveted_ledger' && window.__sb.run.d.progress.id === orig, original));
@@ -380,6 +387,7 @@ async function ui() {
   }, acquired));
   await clickNew();
   await page.reload();
+  await enterMenu(page);
   await tap('New Run');
   await tap('Abandon & start new');
   await tap('Cancel');
@@ -387,6 +395,7 @@ async function ui() {
   const otherLang = lang === 'en' ? 'ru' : 'en';
   await page.getByRole('button', { name: otherLang === 'ru' ? 'Русский' : 'English', exact: true }).tap();
   await page.reload();
+  await enterMenu(page);
   await tap('Museum', undefined, otherLang);
   await touch('.museum [data-tab="Achievements"]');
   verify('Language switch and reload preserve a single award', await loc('[data-achievement="cash_out"][data-earned="true"]').isVisible() &&
@@ -396,6 +405,7 @@ async function ui() {
 
 try {
   await page.goto(url);
+  await enterMenu(page);
   if (mode === 'layout') await layout();
   else if (mode === 'historical') await historical();
   else if (mode === 'loadouts') await loadouts();

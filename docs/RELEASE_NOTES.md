@@ -1,5 +1,11 @@
 # SIGNAL//BREAK development previews
 
+## Creative touches 0.2.21
+
+- The game opens on Otherturn Games, then moves to an animated SIGNAL//BREAK title. Enter with a key, click or tap. The menu continues the title track from the same point.
+- The main menu, About and credits feature the studio lockups. About includes version and font information.
+- Granraku remembers a certain underrated RPG after the first successful Relay Combo. The line appears once, after the encounter, in English or Russian.
+
 ## Combat and PC beta 0.2.20
 
 - An exhausted combo closes using its last executed attack. A lone basic ends without a payout. Two or more attacks ending on a basic automatically Cash Out. An Arte ending still gives a Perfect.

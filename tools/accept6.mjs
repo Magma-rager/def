@@ -13,6 +13,7 @@
 // is a tap or swipe on the screen; lessons appear only when the game decides they are relevant, and
 // the scenario waits for each one before the action it explains. Part B plays the rest of Act I with
 // the ordinary bot policy (tools/lib/uibot.mjs), also through taps. The engine is read for the checks.
+import { enterMenu } from './lib/enter-menu.mjs';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { uiDecision, uiPerform } from './lib/uibot.mjs';
@@ -154,6 +155,7 @@ let battleNo = 0;
 
 // ════════════ Part A: a new player's first battle ════════════
 await p.goto(URL);
+await enterMenu(p);
 await p.waitForFunction(() => window.__sb);
 await p.evaluate(() => document.fonts.ready);
 const fresh = await p.evaluate(() => ({ done: window.__sb.meta.tutorialDone, tut: Object.keys(window.__sb.meta.tut).length, hints: window.__sb.settings.hints, runs: window.__sb.meta.totalRuns }));
@@ -586,6 +588,7 @@ if (!PART_A_ONLY) {
   const before = partB.act2 ? await snap() : null;
   if (before) {
     await p.reload();
+    await enterMenu(p);
     await p.waitForFunction(() => window.__sb);
     await wait(500);
     await clickText('Continue');
@@ -602,6 +605,7 @@ if (!PART_A_ONLY) {
   await c2.addInitScript((l) => { if (!localStorage.getItem('signalbreak.settings.v1')) localStorage.setItem('signalbreak.settings.v1', JSON.stringify({ lang: l })); }, LANG);
   const q = await c2.newPage();
   await q.goto(URL);
+  await enterMenu(q);
   await q.waitForFunction(() => window.__sb);
   await q.evaluate(() => window.__sb.startFixtureRun('beta_badge', 5));
   await q.waitForTimeout(300);
@@ -640,6 +644,7 @@ if (!PART_A_ONLY) {
     if (await q.evaluate(() => !!(window.__sb.battle && window.__sb.battle.lessonOpen))) appeared = true;
   }
   await q.reload();
+  await enterMenu(q);
   await q.waitForFunction(() => window.__sb);
   const kept = await q.evaluate(() => window.__sb.settings.hints);
   check('C1', 'A player can skip the tips (a confirming second tap; a tap in the first moment is ignored); they stay skipped after a reload', early.open && !early.armed && armed.open && armed.hints && sk.hints === false && !sk.open && !sk.paused && !appeared && kept === false, `early tap ignored ${early.open && !early.armed}, first tap armed ${armed.open && armed.hints}, hints ${sk.hints}, lessons after skipping ${appeared}, after reload ${kept}`);
@@ -656,6 +661,7 @@ if (!PART_A_ONLY) {
   }, LANG);
   const q = await c3.newPage();
   await q.goto(URL);
+  await enterMenu(q);
   await q.waitForFunction(() => window.__sb);
   const m = await q.evaluate((intro) => ({ migrated: window.__sb.meta.lessonsMigrated, all: intro.every((k) => window.__sb.meta.tut[k]) }), INTRO_KEYS);
   await q.evaluate(() => window.__sb.startFixtureRun('beta_badge', 6));

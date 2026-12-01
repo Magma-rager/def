@@ -6,6 +6,7 @@
 // Cache-Control max-age=600, folder URLs open index.html). PWA_PATH=/signalbreak/ serves the build
 // at that path instead, as on the storage mirror (no site-root redirect then). This harness runs in Chromium. See the release report
 // for device and browser coverage.
+import { enterMenu } from './lib/enter-menu.mjs';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
@@ -68,7 +69,7 @@ if (process.env.PWA_OFFLINE_CAMPAIGN === '1') {
   await stop();
   process.exit(status ?? 1);
 }
-const b = await chromium.launch();
+const b = await chromium.launch(process.env.SB_BROWSER_BIN ? { executablePath: process.env.SB_BROWSER_BIN } : {});
 const ctx = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, locale: 'ru-RU' });
 // Seed the genuine Phase 8 profile once. The app itself must migrate and retain its earned unlocks.
 const historical = JSON.parse(fs.readFileSync(new URL('../tests/fixtures/meta-v2-phase8.json', import.meta.url)));
@@ -84,6 +85,7 @@ const open = async (url) => {
       .catch(() => 'navigation').then((commit) => `[${commit}] ${e.message}`));
   });
   await p.goto(url);
+  await enterMenu(p);
   await p.waitForFunction(() => window.__sb, null, { timeout: 10000 });
   return p;
 };
@@ -167,6 +169,7 @@ await p.locator('.starter-panel [data-relic="echo_splice"]').tap();
 await tap('Begin', p.locator('.starter-panel'));
 check('Offline: unlocked relic starts a normal run', await p.evaluate(() => window.__sb.run.d.relics.join() === 'echo_splice'));
 await p.reload();
+await enterMenu(p);
 await tap('Continue');
 check('Offline: new loadout and achievement survive reload', await p.evaluate(() =>
   window.__sb.run.d.relics.join() === 'echo_splice' && !!window.__sb.meta.progress.earned.victory));
@@ -200,6 +203,7 @@ check('Interrupted update: the existing cache is kept and no mismatched build is
   JSON.stringify(priorCaches) === JSON.stringify(await p.evaluate(async ()=>(await caches.keys()).sort())) && !await isNext());
 await ctx.setOffline(true);
 await p.reload();
+await enterMenu(p);
 check('Interrupted update: the old build still launches offline with the save',
   !await isNext() && await p.evaluate(() => window.__sb?.hasSave()));
 await p.close();

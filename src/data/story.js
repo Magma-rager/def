@@ -28,6 +28,9 @@ export const SCENES = {
     { who: 'gran', text: 'There are no normal attacks, Ozmund.' },
     { who: 'dev', text: '...There were supposed to be.' },
   ],
+  first_relay: [
+    { who: 'gran', text: 'Wait, this is actually good! Reminds me of that old RPG with the green-haired angel wielding a katana. Criminally underrated, that one.' },
+  ],
   boss_intro_clockwork_regent: [
     { who: 'dev', text: 'The Clockwork Regent! My masterpiece of pacing. It locks your cards and gets faster when its spring overwinds. Combos are NOT allowed in its throne room.' },
     { who: 'V', text: 'Then we\'ll make them fast.' },

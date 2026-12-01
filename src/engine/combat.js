@@ -1663,12 +1663,13 @@ export class Combat {
     if (type === 'perfect' || type === 'cashout') {
       const last = c.cards[c.cards.length - 1];
       const end = c.cards.slice(-4);
+      const attackingHeroes = new Set(c.cards.filter((e) => e.dmg > 0).map((e) => e.owner)).size;
       const add = (key, condition) => { if (condition) this.progress[key] = (this.progress[key] || 0) + 1; };
+      if (c.relays && attackingHeroes >= 2) this.progress.relayHomage = 1;
       add('crossChains', c.crosses >= 2 && c.steps >= 1);
       add('churnPayoff', c.cards.some((e) => e.duringChurn));
       add('burst', c.cards.reduce((spent, e) => spent + e.spent, 0) >= 8);
       if (type === 'perfect') {
-        const attackingHeroes = new Set(c.cards.filter((e) => e.dmg > 0).map((e) => e.owner)).size;
         add('relayPair', attackingHeroes === 2 && c.owners.length === 2);
         add('relayTrio', attackingHeroes === 3);
         add('rankSix', last?.category === 'arte' && last.rank === 6);

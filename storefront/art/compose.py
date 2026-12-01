@@ -2,6 +2,8 @@
 from pathlib import Path
 from io import BytesIO
 import argparse
+import subprocess
+from tempfile import TemporaryDirectory
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
@@ -80,7 +82,22 @@ def picture(name, w, h):
     logo = wordmark(round(w*(.90 if small else .83 if h>w else .73)))
     y = h-logo.height-round(h*(.045 if small else .075))
     img.alpha_composite(logo,((w-logo.width)//2,y))
+    if name == 'itch-banner':
+        credit = Image.new('RGBA', (188, 69), '#161b24')
+        mark = render_studio('horizontal', 162)
+        credit.alpha_composite(mark, (13, (69-mark.height)//2))
+        img.alpha_composite(credit, (18, 18))
     return img.convert('RGB')
+
+
+def render_studio(variant, width):
+    svg = Path(__file__).with_name('branding') / f'otherturn-{variant}.svg'
+    with TemporaryDirectory() as work:
+        png = Path(work) / 'studio.png'
+        subprocess.run(['inkscape', str(svg), f'--export-width={width}', f'--export-filename={png}'],
+                       check=True, stdout=subprocess.DEVNULL)
+        with Image.open(png) as render:
+            return render.convert('RGBA')
 
 
 for name,(width,height) in sizes.items():
@@ -93,3 +110,10 @@ icon.thumbnail((256,256),Image.Resampling.LANCZOS)
 icon.save(args.out / 'app-icon-256.png')
 icon.save(args.out / 'shortcut.ico',sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])
 icon.resize((184,184),Image.Resampling.LANCZOS).convert('RGB').save(args.out / 'community-icon-184.jpg',quality=96)
+for variant, width in [('icon', 512), ('horizontal', 1200), ('vertical', 900), ('full', 1200)]:
+    render_studio(variant, width).save(args.out / f'otherturn-{variant}.png')
+
+end_card = Image.new('RGBA', (1920, 1080), '#161b24')
+lockup = render_studio('full', 772)
+end_card.alpha_composite(lockup, ((end_card.width-lockup.width)//2, (end_card.height-lockup.height)//2))
+end_card.convert('RGB').save(args.out / 'otherturn-trailer-end-card.png')

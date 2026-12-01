@@ -1,5 +1,6 @@
 // Packaged UI fixture. A mounted battle gets a fixed hand and injury so every assertion
 // is repeatable. Play, select, cancel and finish use player input only.
+import { enterMenu } from './lib/enter-menu.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -21,6 +22,7 @@ try {
     const errors = [];
     p.on('pageerror', (err) => errors.push(err.message));
     await p.goto(url);
+    await enterMenu(p);
     await p.waitForFunction(() => window.__sb);
     await p.evaluate(() => document.fonts.ready);
     const text = (s) => (lang === 'ru' ? RU.ui[s] : null) || s;

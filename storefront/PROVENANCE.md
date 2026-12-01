@@ -8,6 +8,7 @@
 | esbuild, Playwright, Electron Packager and yazl | Build and testing dependencies, pinned by the lockfiles. The published game's JavaScript is the bundled project source. Browser automation and dependency sources are excluded from player archives. The CSS/type assets are explicitly inventoried below. |
 | Steamworks bridge | Optional Steam depot dependency. `steamworks.js@0.4.0` is MIT, with the upstream LICENSE staged with its files. The Valve Steamworks API DLL is for use under the authorized Steam partner distribution. Standalone Windows and HTML5 ZIPs lack the sidecar. |
 | Publication artwork | `art/key-art.png` was generated with OpenAI ImageGen using a genuine game screenshot and descriptions of the game's three original protagonists. The composition program renders the title from the already licensed Big Shoulders Display. Storefront artwork and print dimensions are derived from this editable master. |
+| Otherturn Games | Owner-supplied logo screenshot, reconstructed as vector artwork in `src/data/studio.js`. Lettering is outlined from Liberation Sans and set to the reference proportions. The distribution includes the outlines, with no Liberation Sans font files. Game credits, itch.io art and the trailer end card share this source. |
 | Screenshots and trailer | Captured from the native packaged Electron edition. Edited trailer uses genuine game footage and the game's own synthesized audio. The capture records its deterministic boss/EX setup. Existing game icons are reused. |
 
 **Draft generative AI disclosure**  

@@ -1,5 +1,6 @@
 // Phase 10 visual checks with explicit fixtures. Ordinary campaigns use tools/accept8.mjs campaign.
 // node tools/presentation.mjs gallery|layout|motion|roster|audio|access|formations OUTPUT   (npm run serve)
+import { enterMenu } from './lib/enter-menu.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -23,6 +24,7 @@ async function pageAt(lang, size, options = {}) {
     if (!localStorage.getItem('signalbreak.settings.v1')) localStorage.setItem('signalbreak.settings.v1', JSON.stringify({ lang,hints:false }));
   },lang);
   await p.goto(url);
+  await enterMenu(p);
   await p.waitForFunction(() => window.__sb);
   await p.evaluate(() => document.fonts.ready);
   return p;
@@ -406,6 +408,7 @@ async function access() {
   await p.setViewportSize({width:667,height:375});
   await p.locator('.rotate-hint').waitFor({state:'hidden'});
   await p.reload();
+  await enterMenu(p);
   await p.waitForFunction(()=>window.__sb.settings.muted);
   await p.getByRole('button',{name:'Continue',exact:true}).click();
   await p.waitForFunction(()=>window.__sb.battle?.view.reducedMotion);

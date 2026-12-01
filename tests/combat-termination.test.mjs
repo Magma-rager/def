@@ -79,6 +79,32 @@ test('a legal post-impact draw, Reserve attack and real Relay keep an exhausted-
   assert.equal(relay.history.length, 0, 'third hero still Ready with a legal opener');
 });
 
+test('the Relay tribute requires two attacking heroes and a completed chain', () => {
+  const c = battle(['scrapline', 'rivet_jab', 'piston_strike']);
+  spend(c, 0);
+  settle(c);
+  assert.ok(c.commitRelay('C').ok);
+  settle(c);
+  assert.equal(c.outcome().progress.relayHomage, undefined);
+  spend(c, 1);
+  assert.equal(c.outcome().progress.relayHomage, undefined);
+  settle(c);
+  assert.equal(c.outcome().progress.relayHomage, undefined, 'landing attacks is not yet a completed combo');
+  assert.ok(c.cashOut().ok);
+  settle(c);
+  assert.equal(c.outcome().progress.relayHomage, 1);
+
+  const dropped = battle(['scrapline', 'rivet_jab', 'piston_strike']);
+  spend(dropped, 0);
+  settle(dropped);
+  assert.ok(dropped.commitRelay('C').ok);
+  settle(dropped);
+  spend(dropped, 1);
+  settle(dropped);
+  dropped.finishCombo('forced');
+  assert.equal(dropped.outcome().progress.relayHomage, undefined);
+});
+
 test('an affordable legal rewind preserves an Arte chain only if it enables a legal attack', () => {
   const c = battle(['piston_strike', 'scrapfall', 'rethread']);
   rest(c, 'S');

@@ -1,4 +1,5 @@
 // Packaged interaction, presentation and profiling checks. See docs/PHASE12.md for fixtures.
+import { enterMenu } from './lib/enter-menu.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,6 +13,7 @@ const errors=[];
 p.on('pageerror', e=>errors.push(e.stack));
 const load = async () => {
   await p.goto(url);
+  await enterMenu(p);
   await p.locator('.title-menu').waitFor();
   return p.evaluate(async()=>{
     await document.fonts.ready;
@@ -131,7 +133,8 @@ async function defeat() {
   assert.ok(result?.result==='defeat' && result.seed===wait,'a real defeat was recorded');
   await p.screenshot({path:`${out}/ordinary-defeat.png`});
   const defeats=await p.evaluate(()=>window.__sb.meta.defeats);
-  await p.reload(); await p.locator('.title-menu').waitFor();
+  await p.reload();
+  await enterMenu(p); await p.locator('.title-menu').waitFor();
   assert.equal(await p.evaluate(()=>window.__sb.meta.defeats),defeats);
   assert.equal(await p.evaluate(()=>window.__sb.hasSave()),false);
   await btn('New Run').tap(); await btn('Begin').tap();

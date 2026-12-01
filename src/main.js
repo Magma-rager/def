@@ -367,13 +367,16 @@ class App {
   toTitle() {
     this.closeAllModals();
     this.run = null;
+    this.titlePrompt = false;
     this.show(S.titleScreen);
   }
 
   start() {
     this.preloadFonts();
-    this.show(S.titleScreen);
-    if (this.desktop) S.startupBrand(this);
+    this.show(S.startupBrand, () => {
+      this.titlePrompt = true;
+      this.show(S.titleScreen);
+    });
     this.desktop?.onCloseRequested(() => this.requestDesktopQuit());
   }
 
@@ -430,10 +433,25 @@ class App {
     this.route();
   }
 
-  route() {
+  route(tutorialWon = false) {
     const run = this.run;
     if (!run) { this.show(S.titleScreen); return; }
     const p = run.d.pending;
+    const relayCompleted = this.meta.progress.proofs.relayHomage || run.d.progress.proofs.relayHomage;
+    if (relayCompleted && !this.meta.relayHomageSeen && p?.type !== 'battle' && !p?.finalize) {
+      const meta = { ...this.meta, relayHomageSeen: true };
+      if (this.storageNotice(Save.saveMeta(meta))) {
+        this.meta = meta;
+        this.show(S.mapScreen);
+        S.storyDialog(this, sceneText('first_relay'), () => this.route(tutorialWon));
+        return;
+      }
+    }
+    if (tutorialWon) {
+      this.show(S.mapScreen);
+      S.storyDialog(this, sceneText('tutorial_done'), () => this.route());
+      return;
+    }
     if (!p) { this.show(S.mapScreen); return; }
     switch (p.type) {
       case 'story': {
@@ -519,13 +537,8 @@ class App {
     if (!this.run || this.battle == null) return;
     if (!this.run.finishBattle(outcome)) return;
     const tutorialWon = setup.tutorial && outcome.victory && !this.meta.tutorialDone;
-    if (!this.save()) { this.show(S.saveRetryScreen, () => { if (this.save()) this.route(); }); return; }
-    if (tutorialWon) {
-      this.show(S.mapScreen);
-      S.storyDialog(this, sceneText('tutorial_done'), () => this.route());
-      return;
-    }
-    this.route();
+    if (!this.save()) { this.show(S.saveRetryScreen, () => { if (this.save()) this.route(tutorialWon); }); return; }
+    this.route(tutorialWon);
   }
 
   finalize(run, result) {

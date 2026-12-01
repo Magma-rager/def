@@ -1,3 +1,4 @@
+import { enterMenu } from '../tools/lib/enter-menu.mjs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +14,7 @@ const errors=[];
 page.on('pageerror', e=>errors.push(e.message));
 const result = { platform: process.platform, host: { arch: os.arch(), cpu: os.cpus()[0]?.model, logicalCores: os.cpus().length, ramGiB: +(os.totalmem()/2**30).toFixed(1) }, errors, samples: [] };
 try {
-  await page.locator('.title-menu').waitFor();
+  await enterMenu(page);
   result.startupMs = Math.round(performance.now()-begin);
   result.electron = await electron.evaluate(() => process.versions.electron);
   const sample = async (name, seconds) => {

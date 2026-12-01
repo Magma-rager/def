@@ -14,6 +14,7 @@
 //                English and for clipped text.
 // SB_FLOW=defeat after the first run, restarts a fight from the pause menu, loses the next run (the bot
 //                stops acting at its Act I boss), and starts a third run up to its first victory.
+import { enterMenu } from './lib/enter-menu.mjs';
 import { createRequire } from 'node:module';
 import { uiDecision, uiPerform } from './lib/uibot.mjs';
 import fs from 'node:fs';
@@ -91,7 +92,10 @@ async function scanScreen(name) {
       const t = n.textContent.replace(/\s+/g, ' ').trim();
       if (t) out.add(t);
     }
-    for (const el of document.querySelectorAll('[aria-label],[title]')) for (const a of ['aria-label', 'title']) { const v = el.getAttribute(a); if (v) out.add(v); }
+    for (const el of document.querySelectorAll('[aria-label],[title]')) {
+      if (el.closest('[translate="no"]')) continue;
+      for (const a of ['aria-label', 'title']) { const v = el.getAttribute(a); if (v) out.add(v); }
+    }
     const drawn = [...window.__drawn];
     window.__drawn.clear();
     return { dom: [...out], canvas: drawn };
@@ -113,6 +117,7 @@ const same = (a, b, keys) => keys.filter((k) => JSON.stringify(a[k]) !== JSON.st
 async function reloadAndContinue(label) {
   const before = await snap();
   await p.reload();
+  await enterMenu(p);
   await p.waitForTimeout(700);
   const hasContinue = await p.getByRole('button', { name: L('Continue'), exact: true }).count();
   check(`${label}: Continue offered after reload`, hasContinue > 0);
@@ -165,6 +170,7 @@ async function battleTick() {
 }
 
 await p.goto(URL);
+await enterMenu(p);
 await p.waitForFunction(() => window.__sb, null, { timeout: 15000 });
 await p.waitForTimeout(300);
 const titleState = () => p.evaluate(() => ({ lang: document.documentElement.lang, btn: document.querySelector('.title-menu .btn').textContent, tagline: document.querySelector('.tagline').textContent }));
@@ -174,6 +180,7 @@ if (LANG !== 'en') {
   const a = await titleState();
   check('Language switched from the title screen', a.lang === LANG && a.btn === L('New Run'), `${a.lang}: ${a.btn} · ${a.tagline}`);
   await p.reload();
+  await enterMenu(p);
   await p.waitForFunction(() => window.__sb, null, { timeout: 15000 });
   await p.waitForTimeout(400);
   const b2 = await titleState();
@@ -349,6 +356,7 @@ while (Date.now() < deadline) {
     firstRunSummary = await p.evaluate(() => ({ title: document.querySelector('.results-body h1').textContent, runs: window.__sb.meta.totalRuns, bosses: Object.keys(window.__sb.meta.bossesDefeated), last: window.__sb.meta.runs[0] }));
     check('Run ended and was recorded in the Museum', firstRunSummary.runs === 1, `${firstRunSummary.title}, bosses ${firstRunSummary.bosses.join(',')}`);
     await p.reload();
+    await enterMenu(p);
     await p.waitForTimeout(700);
     check('Continue not offered after the run ended', (await p.getByRole('button', { name: L('Continue'), exact: true }).count()) === 0);
     check('Run recorded exactly once', (await p.evaluate(() => window.__sb.meta.totalRuns)) === 1);

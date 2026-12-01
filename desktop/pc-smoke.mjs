@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { _electron } from 'playwright';
+import { enterMenu } from '../tools/lib/enter-menu.mjs';
 
 const [executable, dirname = 'desktop/out/pc-verification'] = process.argv.slice(2);
 if (!executable) throw Error('Pass the packaged executable');
@@ -20,12 +21,16 @@ const byText = (page, name) => page.getByRole('button', { name, exact: true });
 try {
   let p = await app.firstWindow();
   p.on('pageerror', e => errors.push(e.message));
-  await p.locator('.title-menu').waitFor();
   const skipIntro = p.getByRole('button', { name: 'Skip intro', exact: true });
   await skipIntro.waitFor();
   await p.screenshot({ path: path.join(out, 'startup.png') });
   if (await skipIntro.isVisible()) await p.keyboard.press('Escape');
   await p.locator('.startup-brand').waitFor({ state: 'detached' });
+  const entry = p.getByRole('button', { name: 'Press any key', exact: true });
+  await entry.waitFor();
+  assert.equal(await p.locator('.title-menu').isVisible(), false);
+  await p.keyboard.press('KeyA');
+  await p.locator('.title-menu').waitFor();
   assert.equal(await p.locator('html').getAttribute('lang'), 'en');
   for (const [width, height] of [[1280,720],[1366,768],[1920,1080],[2560,1440],[3440,1440]]) {
     await p.setViewportSize({ width, height });
@@ -145,7 +150,7 @@ try {
   const closed = app.waitForEvent('close');
   await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
   await closed;
-  app = await launch(); p = await app.firstWindow(); await p.locator('.title-menu').waitFor();
+  app = await launch(); p = await app.firstWindow(); await enterMenu(p);
   assert.deepEqual(await p.evaluate(() => window.signalBreakDesktop.getDisplay()), { mode: 'windowed', resolution: '1280x720', scale: 1.15 });
   assert.equal(await p.evaluate(() => window.__sb.keys.heroC), 'KeyW');
   assert.deepEqual(errors, []);

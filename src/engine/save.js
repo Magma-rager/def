@@ -192,7 +192,7 @@ export function defaultMeta() {
   const m = {
     version: 3, runs: [], totalRuns: 0, wins: 0, bossesDefeated: {}, enemiesSeen: {},
     relicsFound: [], cardsSeen: [], bestCombo: 0, maxHit: 0, bestScore: 0, endings: [],
-    archetypes: {}, tutorialDone: false, defeats: 0, devTrust: 0, combos: {},
+    archetypes: {}, tutorialDone: false, relayHomageSeen: false, defeats: 0, devTrust: 0, combos: {},
   };
   m.progress = normalizeProgress(m, null, false);
   return m;
@@ -201,6 +201,7 @@ export function defaultMeta() {
 export function normalizeMeta(raw) {
   const source = object(raw);
   const m = { ...defaultMeta(), ...source };
+  m.relayHomageSeen = source.relayHomageSeen === true;
   m.runs = Array.isArray(source.runs) ? source.runs.filter((r) => r && typeof r === 'object' && !Array.isArray(r)).slice(0, 30) : [];
   for (const k of ['relicsFound', 'cardsSeen', 'endings']) m[k] = ids(source[k]);
   m.cardsSeen = refineDiscoveries(m.cardsSeen);

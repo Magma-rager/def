@@ -54,8 +54,12 @@ try {
     ]}]});
   };
   const snap=(name)=>rpc('browsingContext.captureScreenshot',{context}).then(r=>fs.writeFileSync(`${out}/${name}.png`,Buffer.from(r.data,'base64')));
+  const enterMenu=async()=>{
+    await ready('!!document.querySelector(".title-entry:not([hidden]), .title-menu:not([hidden])")');
+    if(await evaluate('!!document.querySelector(".title-entry:not([hidden])")')) await tap('.title-entry');
+  };
   await rpc('browsingContext.navigate',{context,url,wait:'complete'});
-  await ready('!!window.__sb && !!document.querySelector(".title-menu")');
+  await enterMenu();
   await ready('document.fonts.ready.then(()=>document.fonts.check("12px Spectral","Жя"))');
   await tap('.lang-switch [lang=ru]');
   await ready('document.documentElement.lang === "ru"');
@@ -87,6 +91,7 @@ try {
   const first=await evaluate('({hp:window.__sb.run.d.hp,seed:window.__sb.run.d.seed,t:window.__sb.battle.combat.t,lang:document.documentElement.lang,canvas:!!document.querySelector("canvas").getContext("2d"),audio:window.__sb.audio.ctx?.state})');
   await snap('battle');
   await rpc('browsingContext.reload',{context,wait:'complete'});
+  await enterMenu();
   await ready('!!document.querySelector(".title-menu .btn.primary") && window.__sb.hasSave()');
   await tap('.title-menu .btn.primary');
   await ready('!!window.__sb.battle');

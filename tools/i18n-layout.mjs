@@ -6,6 +6,7 @@
 // Usage: node tools/i18n-layout.mjs [outDir] [lang] [viewports]   e.g. out ru 844x390,1194x834
 // Needs the dev server (npm run serve) on port 8123. Writes report.json and screenshots of each
 // screen with issues plus a fixed set of key screens.
+import { enterMenu } from './lib/enter-menu.mjs';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { findIssues } from './lib/text-issues.mjs';
@@ -31,6 +32,7 @@ for (const [W, H] of VIEWPORTS) {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(URL);
+  await enterMenu(p);
   await p.waitForFunction(() => window.__sb);
   await p.evaluate(() => document.fonts.ready);
   const vp = `${W}x${H}`;

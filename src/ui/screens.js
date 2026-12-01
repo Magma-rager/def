@@ -11,6 +11,7 @@ import { EVENT_MAP } from '../data/events.js';
 import { MUTATIONS } from '../data/mutations.js';
 import { TRAITS, NODE_TYPES } from '../data/traits.js';
 import { SCENES, SPEAKERS, DEFEAT_LINES } from '../data/story.js';
+import { studioSvg } from '../data/studio.js';
 import { PREPARED_PLANS, MAP_DEPTHS } from '../engine/run.js';
 import { drawIcon, ICON_PATHS } from '../render/icons.js';
 import { starterOptions } from '../engine/progression.js';
@@ -44,34 +45,47 @@ export function offlineLabel(state) {
 
 const wordmark = () => h('div', { class: 'logo', 'aria-label': 'SIGNAL//BREAK' }, h('span', { class: 'logo-a' }, 'SIGNAL'), h('span', { class: 'logo-sl' }, '//'), h('span', { class: 'logo-b' }, 'BREAK'));
 
-export function startupBrand(app) {
-  const title = app.layers.screen.querySelector('.title');
-  title.inert = true;
-  const skip = btn(t('Skip intro'), close, 'startup-skip');
-  const plate = h('div', { class: 'startup-brand', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'SIGNAL//BREAK' },
-    h('div', { class: 'startup-plate' }, h('div', { class: 'startup-carrier', 'aria-hidden': 'true' }),
-      h('div', { class: 'startup-mark', html: iconSvg('scramble') }), wordmark()), skip);
-  let frame = requestAnimationFrame(() => { app.audio.unlock(); app.audio.sfx('startup'); });
-  const timer = setTimeout(close, app.root.ownerDocument.documentElement.classList.contains('reduced-motion') ? 450 : 1180);
-  app.root.append(plate);
+function studioCredit(variant) {
+  return h('div', { class: `studio-credit studio-${variant}`, lang: 'en', translate: 'no', html: studioSvg(variant) });
+}
+
+export function startupBrand(app, root, onDone) {
+  const skip = btn(t('Skip intro'), () => { cue(); advance(); }, 'startup-skip');
+  const plate = h('div', { class: 'startup-brand screen' },
+    h('div', { class: 'startup-plate' }, studioCredit('full')), skip);
+  let sounded = false;
+  const cue = () => {
+    if (sounded) return;
+    app.audio.unlock();
+    if (!app.audio.ctx) return;
+    sounded = true;
+    app.audio.sfx('studio');
+  };
+  const key = (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || app.modalOpen()) return;
+    event.preventDefault();
+    cue();
+    advance();
+  };
+  const frame = app.desktop ? requestAnimationFrame(cue) : 0;
+  const timer = setTimeout(advance, document.documentElement.classList.contains('reduced-motion') ? 500 : 1450);
+  clear(root).append(plate);
+  plate.addEventListener('pointerdown', cue, { once: true });
+  window.addEventListener('keydown', key);
   skip.focus({ preventScroll: true });
-  function close() {
+  function advance() { onDone(); }
+  return () => {
     cancelAnimationFrame(frame);
-    frame = null;
     clearTimeout(timer);
-    plate.remove();
-    title.inert = false;
-    title.querySelector('.title-menu button')?.focus({ preventScroll: true });
-  }
-  plate.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') { event.preventDefault(); close(); }
-  });
+    window.removeEventListener('keydown', key);
+  };
 }
 
 export function titleScreen(app, root) {
   const canvas = h('canvas', { class: 'scene-canvas' });
   const has = app.hasSave();
   const menu = h('div', { class: 'title-menu' });
+  const prompt = btn(matchMedia('(pointer: coarse)').matches ? t('Tap to continue') : t('Press any key'), enter, 'title-entry primary');
   if (has) menu.append(btn(t('Continue'), () => app.continueRun(), 'primary big'));
   menu.append(btn(t('New Run'), () => app.newRunFlow(), has ? 'big' : 'primary big'));
   menu.append(btn(t('Museum'), () => app.openMuseum(), ''));
@@ -85,20 +99,49 @@ export function titleScreen(app, root) {
     b.addEventListener('click', () => app.setLanguage(l.id));
     return b;
   }));
+  const foot = h('div', { class: 'title-meta' },
+    h('div', { class: 'title-foot' }, t('Runs {runs} · Wins {wins} · Best combo {n} {n|card|cards}', { runs: m.totalRuns, wins: m.wins, n: m.bestCombo })),
+    h('div', { class: 'title-build' }, `v${VERSION} · `, !BUILD ? t('Development build') : BUILD.commit ? t('Build {date} · {commit}', BUILD) : t('Build {date}', BUILD)),
+    h('div', { class: 'title-offline' }, offlineLabel(app.offline)),
+    !app.storageHealthy() ? h('p', { class: 'title-storage', role: 'alert' }, t('Saved data could not be read. Existing records are protected.')) : null,
+    h('div', { class: 'title-links' }, studioCredit('horizontal'),
+      btn(t('About'), () => app.show(aboutScreen), 'title-link'),
+      btn(t('Credits'), () => app.show(creditsScreen, () => app.toTitle()), 'title-link')));
   const el = h('div', { class: 'title screen' }, canvas, langs,
     h('div', { class: 'title-inner' },
       wordmark(),
       h('div', { class: 'tagline' }, t('A real-time party deckbuilder')),
-      menu,
-      h('div', { class: 'title-foot' }, t('Runs {runs} · Wins {wins} · Best combo {n} {n|card|cards}', { runs: m.totalRuns, wins: m.wins, n: m.bestCombo })),
-      h('div', { class: 'title-build' }, `v${VERSION} · `, !BUILD ? t('Development build') : BUILD.commit ? t('Build {date} · {commit}', BUILD) : t('Build {date}', BUILD)),
-      h('div', { class: 'title-offline' }, offlineLabel(app.offline)),
-      !app.storageHealthy() ? h('p', { class: 'title-storage', role: 'alert' }, t('Saved data could not be read. Existing records are protected.')) : null,
-      h('button', { class: 'title-link', type: 'button', onclick: () => app.show(creditsScreen, () => app.toTitle()) }, t('Credits'))));
+      prompt, menu, foot));
+  const update = () => {
+    prompt.hidden = !app.titlePrompt;
+    foot.hidden = menu.hidden = !!app.titlePrompt;
+    el.classList.toggle('title-attract', app.titlePrompt);
+  };
+  const key = (event) => {
+    if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+      ['Tab', 'Shift', 'Alt', 'Meta', 'Control'].includes(event.key) || app.modalOpen()) return;
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.closest?.('button') && event.target !== prompt) return;
+    event.preventDefault();
+    enter();
+  };
+  function enter() {
+    if (!app.titlePrompt) return;
+    app.titlePrompt = false;
+    update();
+    window.removeEventListener('keydown', key);
+    el.classList.add('title-entered');
+    menu.firstElementChild.focus({ preventScroll: true });
+  }
+  update();
   clear(root).append(el);
+  if (app.titlePrompt) {
+    el.addEventListener('click', (event) => { if (!event.target.closest('button')) enter(); });
+    window.addEventListener('keydown', key);
+    prompt.focus({ preventScroll: true });
+  }
   const sc = liveScene(canvas, { act: 1, party: true, enemy: null, dim: 0.25, left: true });
   app.audio.music('title');
-  return () => sc.stop();
+  return () => { window.removeEventListener('keydown', key); sc.stop(); };
 }
 
 export function newRunDialog(app, replace = false) {
@@ -750,6 +793,29 @@ const FONT_CREDITS = [
   ['Oswald', 'Vernon Adams, Kalapi Gajjar, Cyreal'],
 ];
 
+function fontLicensesButton(app) {
+  const notices = document.getElementById('sb-font-notices')?.content.textContent;
+  return notices && btn(t('Font licenses'), () => {
+    const close = app.modal(h('div', { class: 'panel wide' }, h('h2', {}, t('Font licenses')),
+      h('pre', { class: 'font-notices', translate: 'no', style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, notices),
+      h('div', { class: 'row-btns end' }, btn(t('Close'), () => close(), 'primary'))), { dismiss: true });
+  }, '');
+}
+
+export function aboutScreen(app, root) {
+  const canvas = h('canvas', { class: 'scene-canvas' });
+  const panel = h('div', { class: 'panel about-panel' },
+    h('h2', {}, t('About')),
+    wordmark(),
+    h('div', { class: 'cr-version' }, t('Version {v}', { v: VERSION })),
+    studioCredit('full'),
+    h('div', { class: 'row-btns' }, fontLicensesButton(app), btn(t('Back'), () => app.toTitle(), 'primary')));
+  clear(root).append(h('div', { class: 'about screen' }, canvas, panel));
+  const sc = liveScene(canvas, { act: 1, party: true, dim: 0.6 });
+  panel.querySelector('.primary').focus({ preventScroll: true });
+  return () => sc.stop();
+}
+
 export function creditsScreen(app, root, onDone) {
   const canvas = h('canvas', { class: 'scene-canvas' });
   const name = (text) => h('span', { translate: 'no' }, text);
@@ -758,6 +824,7 @@ export function creditsScreen(app, root, onDone) {
   const roll = h('div', { class: 'credits-roll' },
     wordmark(),
     h('div', { class: 'cr-version' }, t('Version {v}', { v: VERSION })),
+    studioCredit('vertical'),
     section(t('Cast'), ...['gran', 'dev', 'V', 'C', 'S'].map((who) => row(speakerName(who), speakerTitle(who)))),
     section(t('Fonts'), ...FONT_CREDITS.map(([font, by]) => row(name(font), name(by))), h('div', { class: 'cr-note', translate: 'no' }, 'SIL Open Font License 1.1')),
     h('blockquote', { class: 'cr-quote' }, h('p', {}, t('The credits are short. So is the team. Thank you for finishing my game.')), h('cite', {}, speakerName('dev'))),
@@ -766,13 +833,7 @@ export function creditsScreen(app, root, onDone) {
   const done = btn(t('Continue'), () => { finish(); }, 'primary');
   let finished = false;
   const finish = () => { if (finished) return; finished = true; onDone(); };
-  const notices = document.getElementById('sb-font-notices')?.content.textContent;
-  const legal = notices && btn(t('Font licenses'), () => {
-    const close = app.modal(h('div', { class: 'panel wide' }, h('h2', {}, t('Font licenses')),
-      h('pre', { class: 'font-notices', translate: 'no', style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, notices),
-      h('div', { class: 'row-btns end' }, btn(t('Close'), () => close(), 'primary'))), { dismiss: true });
-  }, '');
-  const el = h('div', { class: 'credits screen' }, canvas, view, h('div', { class: 'credits-foot' }, legal, done));
+  const el = h('div', { class: 'credits screen' }, canvas, view, h('div', { class: 'credits-foot' }, fontLicensesButton(app), done));
   clear(root).append(el);
   // the roll scrolls up at a reading pace; with reduced motion it stays put and scrolls by hand
   const reduced = document.documentElement.classList.contains('reduced-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -1,5 +1,6 @@
 // Linux Electron media capture. Combat commands are issued through visible controls.
 // The EX and boss clips use the disclosed pre-encounter fixtures in capture.json.
+import { enterMenu } from '../tools/lib/enter-menu.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -26,12 +27,12 @@ let recording;
 const errors = [];
 p.on('pageerror', e => errors.push(e.message));
 try {
-  await p.locator('.title-menu').waitFor();
+  await enterMenu(p);
   await p.evaluate(() => document.fonts.ready);
   assert.deepEqual(await p.evaluate(() => [innerWidth,innerHeight]), [1920,1080]);
   await installUiPolicy(p);
   await p.reload();
-  await p.locator('.title-menu').waitFor();
+  await enterMenu(p);
   await title('Settings').click();
   await p.locator('#set-hints').uncheck();
   await title('Done').click();

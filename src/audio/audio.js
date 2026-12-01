@@ -175,10 +175,11 @@ export class AudioEngine {
     this.lastPlayed.set(key, now);
     const r = opts.rank || 1;
     switch (name) {
-      case 'startup':
-        this.tone(146.83, .45, { type: 'sine', vol: .15, slide: 74 });
-        this.tone(440, .22, { type: 'triangle', vol: .09, at: .07 });
-        this.tone(587.33, .38, { type: 'triangle', vol: .11, at: .16 });
+      case 'studio':
+        this.tone(146.83, .56, { type: 'sine', vol: .12, attack: .04 });
+        this.tone(440, .31, { type: 'triangle', vol: .075, at: .08 });
+        this.tone(493.88, .53, { type: 'triangle', vol: .105, at: .19 });
+        this.tone(987.77, .35, { type: 'sine', vol: .041, at: .20 });
         break;
       case 'windup': this.motif(opts, 'wind'); break;
       case 'cue': this.motif(opts, 'hero'); break;

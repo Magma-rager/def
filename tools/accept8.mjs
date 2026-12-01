@@ -26,6 +26,7 @@
 //  · the run is moved next to the Act I boss to inspect its fixed combat pattern;
 //  · in Act II, a shop, a surgery and an event (Variant Press) are opened as the current node.
 // Everything after that is a tap; the checks read what the engine and the page recorded.
+import { enterMenu } from './lib/enter-menu.mjs';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -148,7 +149,8 @@ const URL = executable ? 'signalbreak://game/index.html' : process.env.SB_URL ||
 fs.mkdirSync(outDir, { recursive: true });
 if (executable && MODE !== 'campaign') throw new Error('SB_ELECTRON is available in campaign mode.');
 const profileDir = executable && fs.mkdtempSync(path.join(os.tmpdir(), 'sb-campaign-'));
-const b = executable ? await _electron.launch({ executablePath: path.resolve(executable), args: [`--user-data-dir=${profileDir}`] }) : await chromium.launch();
+const b = executable ? await _electron.launch({ executablePath: path.resolve(executable), args: [`--user-data-dir=${profileDir}`] })
+  : await chromium.launch(process.env.SB_BROWSER_BIN ? { executablePath: process.env.SB_BROWSER_BIN } : {});
 const initialPage = executable ? await b.firstWindow() : null;
 const ctx = executable ? initialPage.context() : await b.newContext({ viewport: { width: W, height: H }, hasTouch: true });
 const campaignProfile = MODE === 'campaign' && process.env.SB_CAMPAIGN_PROFILE ?
@@ -290,12 +292,14 @@ if (MODE === 'campaign') {
   if (focus) log(`Prefer normal reward offers tagged ${focus} and use the corresponding visible-hand tactics.`);
   if (campaignProfile) log(`Returning-profile fixture: ${process.env.SB_CAMPAIGN_PROFILE}. All subsequent choices use the interface.`);
   await p.goto(URL);
+  await enterMenu(p);
   await p.waitForFunction(() => window.__sb);
   if (offline) {
     if (!executable) await p.waitForFunction(() => window.__sb.offline === 'ready' && navigator.serviceWorker.controller);
     await ctx.setOffline(true);
     network.armed = true;
     await p.reload();
+    await enterMenu(p);
     await p.waitForFunction(() => window.__sb);
     check('offline-start', executable ? 'The desktop package starts from bundled files offline' : 'The packaged title starts from its offline cache',
       await p.evaluate((desktop) => !navigator.onLine && (!desktop || location.protocol === 'signalbreak:'), !!executable));
@@ -353,6 +357,7 @@ if (MODE === 'campaign') {
         const snap = () => p.evaluate(() => JSON.stringify(window.__sb.run.d));
         const before = await snap();
         await p.reload();
+        await enterMenu(p);
         await p.waitForFunction(() => window.__sb);
         await clickText('Continue');
         await p.waitForFunction(() => window.__sb.run);
@@ -504,6 +509,7 @@ for (let s = 1; s < 20000 && SEED === null; s++) {
 if (!SECOND) throw new Error('No matching deterministic technique route found');
 log(`fixture: seed ${SEED}, first battle node ${FIRST}, second ${SECOND}`);
 await p.goto(URL);
+await enterMenu(p);
 await p.waitForFunction(() => window.__sb);
 await p.evaluate(() => document.fonts.ready);
 await p.evaluate((seed) => window.__sb.startFixtureRun('beta_badge', seed), SEED);
@@ -649,6 +655,7 @@ s = await finishChain();
 await botBattle();
 for (let i = 0; i < 30 && (await screen()) !== 'map'; i++) { const sc = await screen(); if (sc === 'dialog') await tapSel('.dlg-skip'); else if (sc === 'reward') { await clickText('Skip card'); await clickText('Continue'); } else await clickText('Continue'); await wait(250); }
 await p.reload();
+await enterMenu(p);
 await p.waitForFunction(() => window.__sb);
 await clickText('Continue'); await wait(500);
 const kept = await p.evaluate(() => window.__sb.run && window.__sb.run.d.deck.filter((c) => ['rethread', 'cache_hook', 'prism_cut', 'downshift', 'pressure_valve'].includes(c.id)).map((c) => c.id));
@@ -749,6 +756,7 @@ await shot('E-event');
 const snap = await p.evaluate(() => JSON.stringify({ deck: window.__sb.run.d.deck, relics: window.__sb.run.d.relics, mutations: window.__sb.run.d.mutations, scrap: window.__sb.run.d.scrap }));
 await clickText('Continue'); await wait(300);
 await p.reload();
+await enterMenu(p);
 await p.waitForFunction(() => window.__sb);
 await clickText('Continue'); await wait(500);
 const snap2 = await p.evaluate(() => window.__sb.run && JSON.stringify({ deck: window.__sb.run.d.deck, relics: window.__sb.run.d.relics, mutations: window.__sb.run.d.mutations, scrap: window.__sb.run.d.scrap }));

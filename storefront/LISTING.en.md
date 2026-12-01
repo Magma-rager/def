@@ -1,5 +1,7 @@
 # SIGNAL//BREAK
 
+**Studio** · Otherturn Games
+
 **Short description**  
 Build attack chains in real time, then Relay between three heroes. Draft cards, discover hidden EX Combos and make it through a shifting clockwork campaign.
 

@@ -1,5 +1,6 @@
 // Packaged desktop and browser acceptance. A historic profile and the file chooser are
 // deterministic fixtures. The export, import, close and resume actions use visible controls.
+import { enterMenu } from '../tools/lib/enter-menu.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import http from 'node:http';
@@ -39,6 +40,7 @@ try {
       localStorage.setItem('signalbreak.settings.v1', JSON.stringify({ lang: 'en', muted: true }));
     }, { run, meta });
     await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
+    await enterMenu(page);
     await button(page, 'Settings').click();
     const downloaded = page.waitForEvent('download');
     await button(page, 'Export save').click();
@@ -57,10 +59,10 @@ try {
   const errors = [];
   let page = await app.firstWindow();
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.locator('.title-menu').waitFor();
+  await enterMenu(page);
   await page.context().setOffline(true);
   await page.reload();
-  await page.locator('.title-menu').waitFor();
+  await enterMenu(page);
   check('Bundled app runs with network offline and a sandboxed game origin', await page.evaluate(() =>
     !navigator.onLine && location.origin === 'signalbreak://game' && typeof require === 'undefined' &&
     !!window.signalBreakDesktop && !!document.querySelector('canvas')?.getContext('2d')));
@@ -108,9 +110,10 @@ try {
   await closed;
   app = await launch();
   page = await app.firstWindow();
-  await page.locator('.title-menu').waitFor();
+  await enterMenu(page);
   await page.context().setOffline(true);
   await page.reload();
+  await enterMenu(page);
   await button(page, 'Continue').waitFor();
   check('Fresh process loads the saved profile and checkpoint offline', await page.evaluate(({ seed, wins }) =>
     !navigator.onLine && window.__sb.meta.wins === wins && JSON.parse(localStorage.getItem('signalbreak.run.v3')).seed === seed,

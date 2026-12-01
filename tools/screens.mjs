@@ -1,4 +1,5 @@
 // Screenshots every screen by injecting run states through the live app (window.__sb).
+import { enterMenu } from './lib/enter-menu.mjs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [w = 1194, h = 834, tag = 'ipad'] = process.argv.slice(2);
@@ -9,6 +10,7 @@ const errs = [];
 p.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message));
 p.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errs.push(m.text()); });
 await p.goto('http://localhost:8123/index.html');
+await enterMenu(p);
 await p.waitForTimeout(400);
 await p.evaluate(() => { const a = window.__sb; a.meta.tutorialDone = true; a.startFixtureRun('beta_badge'); });
 await p.waitForTimeout(200);

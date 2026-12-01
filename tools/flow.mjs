@@ -1,4 +1,5 @@
 // Drives the real UI in Chromium: new run -> story -> map -> first battle, with screenshots.
+import { enterMenu } from './lib/enter-menu.mjs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [w = 1194, h = 834, tag = 'ipad'] = process.argv.slice(2);
@@ -9,6 +10,7 @@ const errs = [];
 p.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message + '\n' + e.stack));
 p.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errs.push(m.text()); });
 await p.goto('http://localhost:8123/index.html');
+await enterMenu(p);
 await p.waitForTimeout(500);
 await p.getByRole('button', { name: 'New Run' }).click();
 await p.getByRole('button', { name: 'Begin' }).click();

@@ -11,6 +11,7 @@
 // cards each scenario needs in a known sequence. After that every card, hero choice, Relay, cancel,
 // FINISH and menu action is a tap; the rest of the battle is played by the ordinary bot policy (taps).
 // Recipe history is never written: the checks read what the engine and the interface recorded.
+import { enterMenu } from './lib/enter-menu.mjs';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { uiDecision, uiPerform } from './lib/uibot.mjs';
@@ -158,6 +159,7 @@ async function startRun() {
 }
 
 await p.goto(URL);
+await enterMenu(p);
 await p.waitForFunction(() => window.__sb);
 await p.evaluate(() => document.fonts.ready);
 const m0 = await meta();
@@ -328,6 +330,7 @@ await tapSel('.journal [data-filter="all"]');
 check('36a', 'Journal filters (by touch): Relay recipes only', relayOnly.length > 0 && relayOnly.every((id) => ['tandem_signal', 'three_way_circuit', 'final_harmonic'].includes(id)), relayOnly.join(', '));
 const before = await meta();
 await p.reload();
+await enterMenu(p);
 await p.waitForFunction(() => window.__sb);
 await wait(400);
 const after = await meta();
