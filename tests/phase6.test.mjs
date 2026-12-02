@@ -39,6 +39,8 @@ test('lessons follow their dependencies: first attack, then rising ranks, then t
   assert.equal(r.lesson.key, 'attack', 'a new player first learns the basic attack');
   assert.ok(r.anchor.slot !== undefined && c.categoryOf(c.hand[r.anchor.slot]) === 'basic', 'it points at a basic attack');
   c.commit(byId(c, 'scrapline'));
+  assert.equal(pickLesson(c, ctx({ attack: true })), null, 'a merely committed attack does not start the rank lesson');
+  advance(c, .35);
   r = pickLesson(c, ctx({ attack: true }));
   assert.equal(r.lesson.key, 'ranks', 'the queue lesson waits until ranks were explained, although a card is executing');
   r = pickLesson(c, ctx({ attack: true, ranks: true }));

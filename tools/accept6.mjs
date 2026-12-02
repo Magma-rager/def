@@ -59,7 +59,8 @@ const S = () => p.evaluate(() => {
   const c = bs && bs.combat;
   if (!c) return null;
   return {
-    t: c.t, phase: c.phase, lesson: bs.lessonOpen, anchor: bs.lessonAnchor || null, sinceLesson: c.t - bs.lessons.lastAt, paused: window.__sb.paused, ended: bs.ended, tutorial: !!bs.setup.tutorial,
+    t: c.t, phase: c.phase, lesson: bs.lessonOpen, tip: bs.contextHint?.lesson.key, tipAnchor: bs.contextHint?.anchor,
+    anchor: bs.lessonAnchor || null, sinceLesson: c.t - bs.lessons.lastAt, paused: window.__sb.paused, ended: bs.ended, tutorial: !!bs.setup.tutorial,
     mom: c.momentum, hp: c.hp, guard: c.guard, cover: c.coverActive(),
     combo: c.combo ? { hero: c.combo.hero, rank: c.combo.rank, cards: c.combo.cards.length, relays: c.combo.relays, owners: c.combo.owners.slice(), flow: c.flowLeft() } : null,
     hand: c.hand.map((u) => (u ? c.def(u).id : null)), reserve: c.reserve.map((u) => c.def(u).id),
@@ -82,7 +83,7 @@ const center = (sel) => p.evaluate((q) => { const el = document.querySelector(q)
 const tapSel = async (sel) => { const at = await center(sel); if (!at) return false; await p.touchscreen.tap(at[0], at[1]); await wait(60); return true; };
 const uidOf = (id, zone = 'hand') => p.evaluate(([cid, z]) => { const c = window.__sb.battle.combat; return (z === 'hand' ? c.hand : c.reserve).find((u) => u && c.def(u).id === cid) || null; }, [id, zone]);
 // a lesson the tap makes relevant opens at once: record and dismiss it (the scenario reads the log)
-const afterTap = async () => { await wait(40); const x = await S(); if (x && x.lesson) await dismissLesson(x); };
+const afterTap = async () => { await wait(40); const x = await S(); if (x?.lesson) await dismissLesson(x); else await noteTip(x); };
 const tapCard = async (id) => {
   const u = await uidOf(id);
   if (!u) return false;
@@ -112,20 +113,31 @@ const clickText = async (text) => { const el = p.getByRole('button', { name: L(t
 const lessonLog = [];
 const lessonShots = new Set();
 let stored = null; // the card swiped into Reserve right after the Reserve lesson (a player following the tip)
-async function dismissLesson(s) {
+function noteLesson(s) {
   lessonLog.push({ key: s.lesson, t: s.t, battle: battleNo, tutorial: s.tutorial, cards: s.stats.cards, artes: s.stats.artes, relays: s.stats.relays, churns: s.stats.churns, stashes: s.stats.stashes, supports: s.stats.supports, anchor: s.anchor, hand: s.hand, combo: s.combo });
+}
+async function noteTip(s) {
+  if (!s?.tip || lessonLog.some((x) => x.key === s.tip && x.battle === battleNo)) return;
+  if (s.paused) throw Error(`Inline tip paused combat: ${s.tip}`);
+  const seen = { ...s, lesson: s.tip, anchor: s.tipAnchor };
+  noteLesson(seen);
+  if (s.tip === 'reserve' && s.tipAnchor?.slot !== undefined && !stored) await followReserve(seen);
+}
+async function dismissLesson(s) {
+  noteLesson(s);
   if (scriptedClock) await p.clock.runFor(470);
   else await wait(470); // the lesson card ignores input for its first moment
   if (!lessonShots.has(s.lesson)) { lessonShots.add(s.lesson); await shot(`lesson-${String(lessonShots.size).padStart(2, '0')}-${s.lesson}`); }
   await tapSel('.tut-layer:not([hidden]) .btn.primary');
   await wait(60);
-  if (s.lesson === 'reserve' && s.anchor && s.anchor.slot !== undefined && !stored) {
-    const card = s.hand[s.anchor.slot];
-    const n0 = (await S()).reserve.length;
-    await swipeCard(card, -60);
-    const x = await S();
-    stored = { card, ok: !!x && x.reserve.length === n0 + 1 && x.reserve.includes(card) };
-  }
+  if (s.lesson === 'reserve' && s.anchor?.slot !== undefined && !stored) await followReserve(s);
+}
+async function followReserve(s) {
+  const card = s.hand[s.anchor.slot];
+  const n0 = (await S()).reserve.length;
+  await swipeCard(card, -60);
+  const x = await S();
+  stored = { card, ok: !!x && x.reserve.length === n0 + 1 && x.reserve.includes(card) };
 }
 // Waits (in real time, the battle running) until lesson `key` is shown, dismissing any other lesson
 // on the way. Returns the state at the moment `key` appeared, or null.
@@ -135,6 +147,8 @@ async function waitLesson(key, ms = 12000) {
     const s = await S();
     if (!s || s.ended) return null;
     if (s.lesson) { await dismissLesson(s); if (s.lesson === key) return s; continue; }
+    await noteTip(s);
+    if (s.tip === key) return { ...s, anchor: s.tipAnchor };
     await wait(40);
   }
   return null;
@@ -146,6 +160,7 @@ async function until(pred, ms = 10000) {
     const s = await S();
     if (!s) return null;
     if (s.lesson) { await dismissLesson(s); continue; }
+    await noteTip(s);
     if (await pred(s)) return s;
     await wait(40);
   }
@@ -458,6 +473,11 @@ if (!PART_A_ONLY) {
         await dismissLesson(bs);
         continue;
       }
+      if (bs.tip && !lessonLog.some((x) => x.key === bs.tip && x.battle === battleNo)) {
+        if (seenKeys.has(bs.tip)) partB.introRepeats.push(bs.tip);
+        seenKeys.add(bs.tip);
+        await noteTip(bs);
+      }
       for (let k = lastHistory; k < bs.history.length; k++) {
         const hst = bs.history[k];
         if (hst.type !== 'forced' && hst.heroes.length === 2) partB.twoHero++;
@@ -673,8 +693,9 @@ if (!PART_A_ONLY) {
   await q.waitForFunction(() => window.__sb.battle && window.__sb.battle.combat);
   const shownIntro = [];
   for (let i = 0; i < 60; i++) {
-    const k = await q.evaluate(() => window.__sb.battle && window.__sb.battle.lessonOpen);
-    if (k) { shownIntro.push(k); await q.waitForTimeout(470); await q.tap('.tut-layer:not([hidden]) .btn.primary'); continue; }
+    const hint = await q.evaluate(() => ({ modal: window.__sb.battle?.lessonOpen, inline: window.__sb.battle?.contextHint?.lesson.key }));
+    if (hint.inline && !shownIntro.includes(hint.inline)) shownIntro.push(hint.inline);
+    if (hint.modal) { shownIntro.push(hint.modal); await q.waitForTimeout(470); await q.tap('.tut-layer:not([hidden]) .btn.primary'); continue; }
     const a = await uiDecision(q, 'regular');
     await uiPerform(q, a, { touch: true });
     await q.waitForTimeout(120);
@@ -710,7 +731,7 @@ if (!PART_A_ONLY) {
   await q.getByRole('button', { name: L('Travel'), exact: true }).click();
   let replayed = null;
   for (let i = 0; i < 80 && !replayed; i++) {
-    replayed = await q.evaluate(() => window.__sb.battle && window.__sb.battle.lessonOpen);
+    replayed = await q.evaluate(() => window.__sb.battle?.lessonOpen || window.__sb.battle?.contextHint?.lesson.key);
     if (!replayed) { if (await q.$('.dlg-skip')) await q.click('.dlg-skip').catch(() => {}); await q.waitForTimeout(120); }
   }
   check('C3', 'Replaying tutorial hints shows lessons again without touching runs or unlocks', after.tut === 0 && after.hints && replayed === 'attack' && runBefore === runAfter, `lesson record cleared, next battle opens with "${replayed}", ${runAfter}`);

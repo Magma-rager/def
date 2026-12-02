@@ -22,7 +22,7 @@ const where = (c, u) => (c.hand.includes(u) ? { slot: c.hand.indexOf(u) } : { re
 const playable = (c, u) => c.check(u).ok;
 
 export const LESSON_PACE = {
-  gap: 2.0, // seconds of battle time between two lessons
+  gap: 2.0, // seconds of visible battle time between contextual tips
   perBattle: { tutorial: 14, normal: 3 }, // most lessons one battle shows (an upper bound: each needs its moment)
 };
 
@@ -46,7 +46,7 @@ export const LESSONS = [
     key: 'ranks', intro: true, need: ['attack'], title: 'RISING RANKS',
     body: 'Keep the combo going: each next attack needs a <b>higher rank</b> — Weak 1, Medium 2, Strong 3 — and skipping a rank is fine. Cards that cannot follow are dimmed and say why. Basic attacks earn <b>Momentum</b> when they land.',
     when: (c) => {
-      if (c.phase !== 'ACTIVE' || !c.combo) return null;
+      if (c.phase !== 'ACTIVE' || !c.combo?.cards.length) return null;
       const P = c.proj();
       if (!P.open || P.cards < 1 || P.lastCmd === 'relay') return null;
       const u = c.hand.find((x) => x && c.categoryOf(x) === 'basic' && playable(c, x));
@@ -75,7 +75,7 @@ export const LESSONS = [
     key: 'finish', intro: true, need: ['arte'], title: 'ARTE ENDING: PERFECT',
     body: 'A combo that ends on an Arte closes as a <b>Perfect</b> and gives +2 Momentum and a Churn charge. It closes when no follow-up remains or when Flow runs out.',
     when: (c) => {
-      if (c.phase !== 'ACTIVE' || !c.combo) return null;
+      if (c.phase !== 'ACTIVE' || !c.lastIsArte()) return null;
       const P = c.proj();
       return P.last === 'arte' && P.lastCmd === 'card' && c.finishable('perfect', P) ? { ui: 'flow' } : null;
     },

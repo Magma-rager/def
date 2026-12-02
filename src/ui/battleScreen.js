@@ -102,7 +102,7 @@ export class BattleScreen {
     this.perfectStreak = 0;
     this.saidOnce = new Set();
     // progressive lessons (src/ui/lessons.js): how many this battle has shown, when the last closed
-    this.lessons = { flags: {}, shown: 0, lastAt: -99, kind: setup.kind, poll: 0 };
+    this.lessons = { flags: {}, shown: 0, lastAt: -99, shownAt: -99, kind: setup.kind, poll: 0 };
     this.lessonOpen = null;
     this.exLog = []; // EX Combos shown in this battle: { id, fresh } (also read by tools)
     this.lastFlowWarn = 0;
@@ -598,10 +598,7 @@ export class BattleScreen {
       this.consumeEvents(c.drainEvents());
       this.recapLeft = Math.max(0, this.recapLeft - dt);
       if (!this.recapLeft || c.combo) this.recapEl.hidden = true;
-      if (this.contextHint && (this.view.time >= this.contextHint.until || !this.contextHint.lesson.when(c, this.contextHint.context))) {
-        this.contextHint = null;
-        this.hintEl.hidden = true;
-      }
+      this.refreshContextHint();
       this.remarkCooldown = Math.max(0, this.remarkCooldown - dt);
       this.lessons.poll -= dt;
       if (this.lessons.poll <= 0) { this.lessons.poll = 0.2; this.maybeLesson(); }
@@ -750,30 +747,47 @@ export class BattleScreen {
     setTimeout(() => b.remove(), 3000);
   }
 
+  refreshContextHint() {
+    const hint = this.contextHint;
+    if (!hint) return;
+    const c = this.combat;
+    const used = hint.lesson.key === 'ranks' && c.stats.cardsPlayed > hint.cards ||
+      hint.lesson.key === 'arte' && c.stats.artes > hint.artes;
+    if (used || this.view.time >= hint.until || !hint.lesson.when(c, hint.context)) {
+      this.contextHint = null;
+      this.hintEl.hidden = true;
+    }
+  }
+
   maybeLesson() {
     const c = this.combat;
+    this.refreshContextHint();
     if (!this.app.settings.hints || this.blocked() || this.pick || c.phase === 'END' || this.contextHint) return;
     const L = this.lessons;
     if (L.shown >= (this.setup.tutorial ? LESSON_PACE.perBattle.tutorial : LESSON_PACE.perBattle.normal)) return;
-    if (c.t - L.lastAt < LESSON_PACE.gap) return;
     const safe = !c.executing && !c.queue.length && (c.opening || c.aftermath > 0 || c.flowHeld());
+    const canShow = (lesson) => !c.executing || c.executing.resolved || ['queue', 'cancel'].includes(lesson.key);
     const context = { seen: this.app.meta.tut, flags: L.flags, kind: this.setup.kind, tutorial: !!this.setup.tutorial,
       tactical: !!c.tactical, exKnown: knownDiscoveries(this.app.meta.combos).length, exBanner: !!this.exEl.querySelector('.banner.tone-ex:not(.out)'),
-      // Queue lessons need their live context and stay inline. Defer other lessons past wind-up.
-      allowed: (lesson) => !c.executing || c.executing.resolved || ['queue', 'cancel'].includes(lesson.key) };
-    const r = pickLesson(c, context);
+      allowed: canShow };
+    // The next essential instruction follows a newly executed action. Reusing the normal
+    // hint gap here can leave the learner waiting through Flow while a later tip is eligible.
+    const foundation = this.setup.tutorial && pickLesson(c, { ...context, allowed: (lesson) =>
+      canShow(lesson) && ['attack', 'ranks', 'arte', 'finish'].includes(lesson.key) });
+    const r = foundation || (this.view.time - L.shownAt >= LESSON_PACE.gap && pickLesson(c, context));
     if (!r) return;
     if (safe && this.setup.tutorial && r.lesson.intro) this.showLesson(r.lesson, r.anchor);
     else {
       const lesson = r.lesson;
       const [title, body] = block('lessons', lesson.key, [lesson.title, lesson.body]);
-      this.contextHint = { lesson, context, until: this.view.time + 5.5 };
+      this.contextHint = { lesson, context, anchor: r.anchor, cards: c.stats.cardsPlayed, artes: c.stats.artes, until: this.view.time + 5.5 };
       this.hintEl.replaceChildren(h('b', {}, title), h('span', { html: this.app.inputInstructions(lesson.key, body) }));
       this.hintEl.hidden = false;
       this.app.meta.tut[lesson.key] = true;
       this.app.saveMeta();
       L.shown++;
       L.lastAt = c.t;
+      L.shownAt = this.view.time;
     }
   }
   // also used by tools (i18n-layout) to show a given lesson
@@ -843,6 +857,7 @@ export class BattleScreen {
     this.lessonOpen = null;
     this.lessons.shown++;
     this.lessons.lastAt = this.combat.t;
+    this.lessons.shownAt = this.view.time;
     this.tutEl.hidden = true;
     this.tutEl.classList.remove('coach');
     clear(this.tutEl);
