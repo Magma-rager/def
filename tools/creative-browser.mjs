@@ -25,24 +25,26 @@ try {
   check(await splash.getByRole('img', { name: /Otherturn Games.*Familiar genres/ }).isVisible(),
     'Cold launch opens with the full studio lockup');
   check(!(await page.locator('.title-menu').isVisible()), 'The main menu waits for the title prompt');
-  await page.waitForTimeout(650);
+  await page.locator('.startup-brand[data-phase="hold"]').waitFor();
   await shot(page, '01-studio.png');
   await name(page, 'Skip intro').click();
-  await name(page, 'Press any key').waitFor();
+  await name(page, 'Press Start').waitFor();
   await page.waitForFunction(() => window.__sb.audio.ctx?.state === 'running' && window.__sb.audio.step > 0);
   await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.title-inner')).opacity) > 0.99);
   await page.evaluate(() => {
     const audio = window.__sb.audio;
-    window.musicAtTitle = { bus: audio.songBus, step: audio.step, titleCanvas: document.querySelector('.title canvas') };
+    window.musicAtTitle = { bus: audio.songBus, step: audio.step };
   });
   await shot(page, '02-title.png');
+  await page.waitForTimeout(1100);
+  check(await name(page, 'Press Start').isVisible() && (await page.locator('.title-menu').count()) === 0,
+    'Press Start stays visible and has no hidden menu shortcuts');
   await page.keyboard.press('KeyA');
   await page.locator('.title-menu').waitFor();
   check(await page.evaluate(() => {
     const audio = window.__sb.audio;
-    return audio.track === 'title' && audio.songBus === window.musicAtTitle.bus && audio.step >= window.musicAtTitle.step &&
-      document.querySelector('.title canvas') === window.musicAtTitle.titleCanvas;
-  }), 'Keyboard entry keeps the scene and title music running');
+    return audio.track === 'title' && audio.songBus === window.musicAtTitle.bus && audio.step >= window.musicAtTitle.step;
+  }), 'Keyboard entry continues the same title music');
   await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.title-menu')).opacity) > 0.99);
   await shot(page, '03-menu.png');
   await name(page, 'About').click();
@@ -63,6 +65,38 @@ try {
   await page.locator('.map-node.avail').first().click();
   await name(page, 'Travel').click();
   await page.waitForFunction(() => window.__sb.battle?.combat);
+  await page.waitForTimeout(800);
+  check(await page.evaluate(() => window.__sb.battle.combat.t === 0), 'Ordinary encounter waits at protected preparation');
+  await page.reload();
+  await name(page, 'Press Start').click();
+  await name(page, 'Continue').click();
+  const ready = name(page, 'Ready to fight');
+  await ready.waitFor();
+  const combatState = () => page.evaluate(() => {
+    const c = window.__sb.battle.combat;
+    return { t: c.t, atb: c.enemies.map((e) => e.atb), hand: c.hand, queue: c.queue.length, reserve: c.reserve.length };
+  });
+  const checkpoint = await combatState();
+  await page.keyboard.press('Digit1');
+  await page.locator('.hand .card').first().click({ button: 'middle' });
+  await page.waitForTimeout(700);
+  assert.deepEqual(await combatState(), checkpoint);
+  await shot(page, '08-restore-ready.png');
+  const countdownAt = Date.now();
+  await ready.click();
+  const countdown = page.locator('.battle-phase[data-stage="countdown"]');
+  for (const n of ['3', '2', '1']) {
+    await countdown.filter({ hasText: new RegExp(`^${n}$`) }).waitFor();
+    await page.keyboard.press('Digit1');
+    assert.deepEqual(await combatState(), checkpoint);
+    if (n === '2') await shot(page, '09-restore-countdown.png');
+  }
+  await page.locator('.battle-phase[data-stage="fight"]').waitFor();
+  assert.ok(Date.now() - countdownAt >= 2940);
+  const resumed = await combatState();
+  assert.ok(resumed.t < .8);
+  assert.deepEqual([resumed.hand, resumed.queue, resumed.reserve], [checkpoint.hand, 0, 0]);
+  check(true, 'Cold restore waits for readiness, blocks input during 3–2–1, and enters active combat at FIGHT');
   // Keep the first encounter alive for a real two-hero chain. No proof is injected.
   await page.evaluate(() => {
     const c = window.__sb.battle.combat;
@@ -103,9 +137,10 @@ try {
   await page.waitForTimeout(900);
   await shot(page, '05-relay-homage.png');
   await page.reload();
-  await page.locator('.title-menu').waitFor();
-  check(!(await splash.count()) && !(await page.locator('.title-entry').isVisible()),
-    'Reload within the same tab returns directly to the menu');
+  await name(page, 'Press Start').waitFor();
+  check(!(await splash.count()) && (await page.locator('.title-menu').count()) === 0,
+    'A full reload requires Press Start even in the same tab');
+  await name(page, 'Press Start').click();
   await name(page, 'Continue').click();
   await page.locator('.reward-cards').waitFor();
   check(!(await dialogue.count()) && await page.evaluate(() => window.__sb.meta.relayHomageSeen),
@@ -116,11 +151,11 @@ try {
   const phone = await touch.newPage();
   phone.on('pageerror', (error) => errors.push(error.message));
   await phone.goto(url);
-  await name(phone, RU.ui['Tap to continue']).waitFor();
+  await name(phone, RU.ui['Press Start']).waitFor();
   check(await phone.evaluate(() => getComputedStyle(document.querySelector('.title-inner')).animationName === 'none'),
     'Reduced Motion suppresses the title animation');
   await shot(phone, '06-russian-phone-title.png');
-  await name(phone, RU.ui['Tap to continue']).tap();
+  await name(phone, RU.ui['Press Start']).tap();
   await name(phone, RU.ui['About']).tap();
   check(await phone.locator('.about-panel .studio-full svg').isVisible(), 'Russian compact touch menu reaches About');
   check(await phone.evaluate(() => {

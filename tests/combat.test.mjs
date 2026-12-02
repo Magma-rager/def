@@ -403,11 +403,11 @@ test('Cash Out pays out and differs from a Perfect', () => {
   assert.equal(c.phase, 'RECOVER');
 });
 
-test('when Flow runs out the combo drops after a basic attack, but counts as a Perfect after an arte', () => {
+test('when Flow runs out a lone basic settles normally and an Arte ending counts as a Perfect', () => {
   const a = fixed(['scrapline', 'rivet_jab'], [], { momentum: 4 });
   play(a, slot(a, 0));
   advance(a, RULES.FLOW_READ_GRACE + RULES.FLOW_INITIAL + 0.2);
-  assert.equal(a.history[0].type, 'forced');
+  assert.equal(a.history[0].type, 'single');
   assert.equal(a.momentum, 5, 'the Weak attack still grants its normal Momentum');
   const b = fixed(['piston_strike', 'scrapfall', 'sunderline'], [], { momentum: 4 });
   b.selectHero('V');
@@ -770,12 +770,12 @@ test('enemies advance before a combo and wait during the breather after one', ()
   advance(c, 1.0);
   assert.ok(c.enemies[0].atb > 0, 'ATB advances in PRE');
   play(c, slot(c, 0));
-  advance(c, RULES.FLOW_READ_GRACE + RULES.FLOW_INITIAL + 0.1); // the combo drops
+  advance(c, RULES.FLOW_READ_GRACE + RULES.FLOW_INITIAL + 0.1); // the single basic settles
   assert.equal(c.phase, 'RECOVER');
   const atb = c.enemies[0].atb;
-  advance(c, RULES.RECOVER.forced * 0.8);
+  advance(c, RULES.RECOVER.single * 0.6);
   assert.equal(c.enemies[0].atb, atb);
-  advance(c, RULES.RECOVER.forced * 0.2 + 0.5);
+  advance(c, RULES.RECOVER.single * 0.4 + 0.5);
   assert.equal(c.phase, 'PRE');
   assert.ok(c.enemies[0].atb > atb);
 });

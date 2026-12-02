@@ -29,7 +29,7 @@ export const RELICS = {
   lucky_rivet: { name: 'Lucky Rivet', rarity: 'uncommon', icon: 'star', tag: null, text: 'Card rewards offer 4 choices.' },
   patch_kit: { name: 'Patch Kit', rarity: 'common', icon: 'cross', tag: 'guard', text: 'After each battle, the party heals 12 HP.' },
   counter_spring: { name: 'Counter Spring', rarity: 'uncommon', icon: 'spring', tag: 'guard', text: 'Counter damage is doubled.' },
-  long_fuse: { name: 'Long Fuse', rarity: 'rare', icon: 'flame', tag: 'cashout', text: 'If Flow expires on a basic attack with 2+ executed attacks, deal half the usual Cash Out damage.' },
+  long_fuse: { name: 'Long Fuse', rarity: 'rare', icon: 'flame', tag: 'cashout', text: 'Once per combo, when Flow would expire with a legal continuation, gain up to 1.5s of Flow within the normal cap.' },
   relay_harness: { name: 'Relay Harness', rarity: 'rare', icon: 'hook', tag: 'relay', text: 'Each Relay gives later cards in the combo +2 damage (stacking).' },
   scrap_magnet: { name: 'Scrap Magnet', rarity: 'common', icon: 'magnet', tag: null, text: '+25% Scrap from battles.' },
   wild_hinge: { name: 'Wild Hinge', rarity: 'rare', icon: 'prism', tag: 'variant', text: 'Every Cross also counts as a Step.' },

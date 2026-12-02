@@ -23,6 +23,8 @@ export async function uiDecision(p, profile = 'regular', build = null) {
     const bs = window.__sb && window.__sb.battle;
     const c = bs && bs.combat;
     if (!c || c.phase === 'END' || bs.ended) return null;
+    if (bs.resumeStage === 'ready') return { type: 'ready' };
+    if (bs.resumeStage) return null;
     const { decide, restorativePerformer } = window.__sbTestPolicy || await import('/tools/lib/bot.mjs');
     const a = decide(c, { profile, build });
     if (a.uid) {
@@ -64,7 +66,15 @@ export async function uiPerform(p, a, { touch = false } = {}) {
     return true;
   };
   const cardSel = (uid, zone) => (zone === 'reserve' ? `.reserve .res-card[data-uid="${uid}"]` : `.hand .card[data-uid="${uid}"]`);
+  const native = !touch && await p.evaluate(() => !!window.signalBreakDesktop);
+  const mouse = async (selector, button) => {
+    const at = await center(p, selector);
+    if (!at) return false;
+    await p.mouse.click(...at, { button });
+    return true;
+  };
   switch (a.type) {
+    case 'ready': return tap('.battle-phase button');
     case 'play': {
       const ok = await tap(cardSel(a.uid, a.zone));
       // a hero-targeted support opens the hero picker: tap the chosen hero, or the card again (default)
@@ -77,10 +87,13 @@ export async function uiPerform(p, a, { touch = false } = {}) {
     }
     case 'select': return tap(`.hero-btn[data-hero="${a.hero}"]`);
     case 'cancel': return tap(`.chip.q.wait[data-cmd="${a.id}"]`);
-    case 'finish': return tap('.ctl.cash');
+    case 'finish':
+      if (await tap('.ctl.cash')) return true;
+      await p.keyboard.press(await p.evaluate(() => window.__sb.keys.finish || 'Space'));
+      return true;
     case 'spend': return tap(a.what === 'guard' ? '.ctl.mom:nth-of-type(2)' : '.ctl.mom:nth-of-type(1)');
-    case 'churn': return swipe(p, cardSel(a.uid, 'hand'), 60);
-    case 'stash': return swipe(p, cardSel(a.uid, 'hand'), -60);
+    case 'churn': return native ? mouse(cardSel(a.uid, 'hand'), 'right') : swipe(p, cardSel(a.uid, 'hand'), 60);
+    case 'stash': return native ? mouse(cardSel(a.uid, 'hand'), 'middle') : swipe(p, cardSel(a.uid, 'hand'), -60);
     default: return false;
   }
 }

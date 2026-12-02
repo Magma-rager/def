@@ -468,7 +468,8 @@ test('a lethal arte completing a recipe: the activation is recorded, the effect 
   assert.deepEqual(exIds(c), ['straight_circuit'], 'recognised on its final command');
   assert.equal(c.ex[0].applied, false);
   assert.equal(c.ex[0].sum.momentum, 0, 'no Momentum after the battle ended');
-  assert.equal(c.momentum, m - 2);
+  assert.equal(c.momentum, m - 2 + 2, 'the lethal Arte earns the normal Perfect reward only');
+  assert.equal(c.stats.perfect, 1);
   assert.deepEqual(c.outcome().exFound, ['straight_circuit'], 'the battle reports it (for the run and the Journal)');
   assert.equal(c.stats.exUnapplied, 1);
   assert.deepEqual(c.verifyZones(), { ok: true });

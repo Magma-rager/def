@@ -41,11 +41,12 @@ class EnemyActor {
   attack(kind) {
     this.atkT = 0;
     this.atkKind = kind;
+    this.recoilTime = this.def.tier === 'boss' ? .86 : kind === 'aoe' || this.def.tier === 'elite' ? .67 : .48;
   }
   update(dt) {
     if (this.atkT >= 0) {
       this.atkT += dt;
-      if (this.atkT > 0.55) this.atkT = -1;
+      if (this.atkT > this.recoilTime) this.atkT = -1;
     }
     this.hurt = Math.max(0, this.hurt - dt * 3.2);
     this.flash = Math.max(0, this.flash - dt * 5);
@@ -54,9 +55,13 @@ class EnemyActor {
   }
   atkCurve() {
     if (this.atkT < 0) return 0;
-    const t = this.atkT;
-    return t < 0.18 ? easeOut(t / 0.18) : Math.max(0, 1 - (t - 0.18) / 0.37);
+    return Math.max(0, 1 - this.atkT / this.recoilTime) ** 1.45;
   }
+}
+
+function enemyWindup(e) {
+  const start = e.tier === 'boss' ? .68 : e.tier === 'elite' || e.intent?.kind === 'aoe' ? .74 : .80;
+  return clamp((e.atb - start) / (1 - start), 0, 1);
 }
 
 export class BattleView {
@@ -250,7 +255,7 @@ export class BattleView {
         case 'cashout': this.onCashout(ev); break;
         case 'phase': this.onPhase(ev); break;
         case 'summon': this.assignSlots(); this.onSummon(ev); break;
-        case 'victory': this.aiming = null; this.commandCues.clear(); this.schedule(.35, () => this.onVictory()); break;
+        case 'victory': this.aiming = null; this.commandCues.clear(); this.schedule((ev.tail || 0) + .35, () => this.onVictory()); break;
         case 'defeat': this.aiming = null; this.commandCues.clear(); this.schedule(0.3, () => { for (const id of ['V', 'C', 'S']) this.actors[id].play('ko'); this.sfx('ko'); }); this.schedule(0.6, () => { this.dim = 1; }); break;
         case 'cover': this.floatAt('V', tr('COVER'), '#9ec4d8', 13); break;
         case 'covered': this.floatAt('V', tr('COVER'), '#9ec4d8', 13); break;
@@ -312,7 +317,13 @@ export class BattleView {
       const [x,y] = this.partyPos(ev.who);
       this.signal(cue, x, y - 29 * this.unit());
       this.sfx('cue', { cue, voice: ev.who });
-    } else if (ev.big) this.sfx('windup', { cue, voice: ev.who });
+    } else if (ev.big) {
+      this.sfx('windup', { cue, voice: ev.who });
+      if (!this.reducedMotion && ev.dur > 1) {
+        const [x, y] = this.partyPos(ev.who);
+        this.signal({ ...cue, shape: 'dial' }, x, y - 51 * this.unit(), { size: .62, dur: ev.at });
+      }
+    }
   }
 
   onResolve(ev) {
@@ -325,6 +336,9 @@ export class BattleView {
     const cue = cardCue(event);
     this.sfx('cue', { cue, voice: event.who, strong: event.big });
     if (event.card) this.actBanner(event.who, event);
+    if (!this.reducedMotion && event.big && event.dur > 1) {
+      this.signal(cue, ...this.targetX(ev.target), { size: 1.10, dur: Math.min(1.6, event.dur - event.at), strong: true });
+    }
     if (event.category === 'support' || ['anchor','mend','meter','flip','orbit'].includes(cue.clip)) {
       const [x, y] = this.weaponOrigin(event.who);
       this.signal(cue, x, y, { size: event.big ? .91 : .73, strong: event.big });
@@ -411,7 +425,8 @@ export class BattleView {
     const kind = ev.kind;
     const strike = ['atk','aoe'].includes(kind);
     const shape = (a.def.tier === 'boss' && strike) ? cue.shape : FOE_ACTION[kind] || cue.shape;
-    this.signal({ ...cue, shape }, x, y + b[1] * sc * .45, { size: a.def.tier === 'boss' ? 1.13 : .72, strong: a.def.tier === 'boss' });
+    this.signal({ ...cue, shape }, x, y + b[1] * sc * .45, { size: a.def.tier === 'boss' ? 1.13 : .72,
+      dur: this.reducedMotion ? .28 : a.recoilTime, strong: a.def.tier === 'boss' });
     this.sfx('foe-cue', { cue, kind, strong: a.def.tier === 'boss' });
     // The enemy's intention name remains visible in its HUD. Only partyHit draws a victim.
   }
@@ -516,7 +531,6 @@ export class BattleView {
           this.signal({ shape: 'stair', color: OWNER_COLORS[id] }, x, y - 36*this.unit(), { size: .81 });
         }
       }
-      if (this.hooks.banner) this.hooks.banner(ev.finisher ? tr('FINISHER') : tr('PERFECT'), tr('{n} {n|card|cards} · {d} dmg', { n: ev.len, d: ev.damage }), 'good');
     } else if (ev.kind === 'forced') {
       this.sfx('dropped');
       if (this.hooks.banner) this.hooks.banner(tr('DROPPED'), tr('Flow ran out'), 'bad');
@@ -525,7 +539,6 @@ export class BattleView {
 
   onCashout(ev) {
     this.sfx('cashout');
-    if (this.hooks.banner && ev.scale >= 1) this.hooks.banner(tr('CASH OUT'), tr('Payout {n}', { n: ev.amount }), 'gold');
   }
 
   onPhase(ev) {
@@ -581,7 +594,7 @@ export class BattleView {
         a.update(dt);
         const e = this.combat.enemies.find((x) => x.uid === a.uid);
         if (e && e.alive) {
-          const wind = clamp((e.atb - 0.8) / 0.2, 0, 1);
+          const wind = enemyWindup(e);
           if (wind > 0 && a.windPrev === 0 && this.hooks.telegraph) this.hooks.telegraph(e);
           a.windPrev = wind;
         }
@@ -710,7 +723,7 @@ export class BattleView {
     const shake = a.hurt > 0 && !this.reducedMotion ? Math.sin(t * 36) * a.hurt * 2 : 0;
     const kb = this.reducedMotion ? 0 : a.hurt * 6;
     const flyBob = a.def.flying && !this.reducedMotion ? Math.sin(t * 2 + a.slot) * 6 : 0;
-    const wind = e.alive ? clamp((e.atb - 0.8) / 0.2, 0, 1) : 0;
+    const wind = e.alive ? enemyWindup(e) : 0;
     // shadow
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     const shY = a.def.flying ? y + this.h * 0.2 : y;

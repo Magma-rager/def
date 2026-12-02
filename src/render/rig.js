@@ -627,6 +627,8 @@ Object.assign(POSES.C, {
   send: P({ lean: -.24, head: -.25, armF: [2.52,.23], weapon: 2.9, armB: [-1.38,.87], legF: [.30,.38], legB: [-.39,.28], glow: .6 }),
   receive: P({ lean: .30, head: -.16, armF: [.78,.88], weapon: 2.75, armB: [2.22,.24], legF: [.38,.55], legB: [-.40,.34], glow: .8 }),
   salute: P({ lean: -.10, head: .16, armF: [.73,.81], weapon: 3.30, armB: [.5,.86], legF: [.24,.24], legB: [-.23,.22], glow: .65 }),
+  sealArc: P({ lean: -.31, head: .20, armF: [2.28,.34], weapon: 3.1, armB: [-1.23,.46], legF: [.39,.48], legB: [-.48,.39], glow: 1.25 }),
+  groundCoil: P({ lean: .34, head: .46, armF: [.80,.39], weapon: -.36, armB: [1.73,.54], legF: [.62,.81], legB: [-.66,.47], glow: .62 }),
 });
 Object.assign(POSES.S, {
   snapAim: P({ lean: .24, head: .07, armF: [1.51,.07], weapon: 1.65, armB: [1.61,.46], legF: [.60,.55], legB: [-.43,.52] }),
@@ -639,12 +641,14 @@ Object.assign(POSES.S, {
   send: P({ lean: -.19, head: -.30, armF: [.43,.49], weapon: 2.38, armB: [-1.64,.22], legF: [.57,.45], legB: [-.42,.36], lift: 3 }),
   receive: P({ lean: .16, head: -.24, armF: [1.15,.46], weapon: 2.02, armB: [2.30,.36], legF: [.48,.36], legB: [-.38,.28], lift: 6 }),
   salute: P({ lean: .13, head: -.2, armF: [2.91,.11], weapon: 3.21, armB: [-1.12,.69], legF: [.39,.34], legB: [-.34,.26], lift: 5 }),
+  clearBreech: P({ lean: -.13, head: .32, armF: [1.01,.60], weapon: 2.92, armB: [1.80,.65], legF: [.48,.61], legB: [-.56,.54] }),
+  checkTrajectory: P({ lean: .27, head: -.20, armF: [1.43,.57], weapon: 1.45, armB: [-.87,.55], legF: [.86,.69], legB: [-.64,.52], glow: .55 }),
 });
 
 // Clips: keys are [time, poseName]; root is [time, fraction of the way to the target] for dashes.
 export const CLIPS = {
   idle: { loop: true, dur: 1, keys: [[0, 'idle']] },
-  melee: { dur: 0.66, keys: [[0, 'idle'], [0.09, 'windup'], [0.2, 'dash'], [0.28, 'strike'], [0.4, 'follow'], [0.66, 'idle']], root: [[0, 0], [0.1, 0], [0.25, 1], [0.42, 1], [0.64, 0]], impact: 0.27 },
+  melee: { dur: 0.66, keys: [[0, 'idle'], [0.09, 'plant'], [0.19, 'windup'], [0.27, 'strike'], [0.40, 'follow'], [0.53, 'brake'], [0.66, 'idle']], impact: 0.27 },
   cast: { dur: 0.62, keys: [[0, 'idle'], [0.12, 'castWind'], [0.22, 'castRelease'], [0.42, 'castHold'], [0.62, 'idle']], impact: 0.22 },
   shoot: { dur: 0.48, keys: [[0, 'idle'], [0.07, 'aim'], [0.14, 'fire'], [0.27, 'aim'], [0.48, 'idle']], impact: 0.14 },
   guard: { dur: 0.72, keys: [[0, 'idle'], [0.08, 'guard'], [0.56, 'guard'], [0.72, 'idle']], impact: 0.08 },
@@ -664,9 +668,20 @@ const clip = (wind, release, follow, { dur = .58, impact = .28, root } = {}) => 
     [impact + (dur - impact) * .42, follow], [dur, 'idle']],
 });
 Object.assign(CLIPS, {
-  jab: clip('plant', 'drive', 'brake', { root: [[0,0],[.10,0],[.28,.70],[.43,.43],[.58,0]] }),
-  cleave: clip('windup', 'chop', 'brake', { root: [[0,0],[.10,0],[.28,1],[.43,.82],[.58,0]] }),
-  ram: clip('plant', 'drive', 'gather', { root: [[0,0],[.13,0],[.28,1],[.42,.91],[.58,0]] }),
+  jab: { dur: .88, impact: .29, keys: [[0,'idle'],[.11,'plant'],[.29,'strike'],[.43,'follow'],[.63,'brake'],[.88,'idle']] },
+  cleave: { dur: 1.02, impact: .35, keys: [[0,'idle'],[.11,'gather'],[.24,'windup'],[.35,'chop'],[.52,'follow'],[.76,'brake'],[1.02,'idle']] },
+  ram: { dur: 1.14, impact: .42, keys: [[0,'idle'],[.12,'plant'],[.28,'windup'],[.36,'gather'],[.42,'drive'],[.67,'chop'],[.88,'brake'],[1.14,'idle']] },
+  groundedArte: { dur: 1.8, impact: .46, keys: [[0,'idle'],[.13,'plant'],[.30,'windup'],[.46,'chop'],[.71,'follow'],[.99,'guard'],[1.37,'gather'],[1.8,'idle']] },
+  pursuit: { dur: 2.4, impact: .62, keys: [[0,'idle'],[.17,'plant'],[.40,'dash'],[.62,'drive'],[.87,'follow'],[1.21,'guard'],[1.61,'brake'],[2.4,'idle']],
+    root: [[0,0],[.22,0],[.62,1],[.92,.98],[1.28,.78],[1.95,0],[2.4,0]] },
+  verdict: { dur: 3.2, impact: .81, keys: [[0,'idle'],[.22,'gather'],[.43,'vault'],[.81,'chop'],[1.09,'kneel'],[1.63,'guard'],[2.20,'salute'],[3.2,'idle']],
+    root: [[0,0],[.25,0],[.60,.70],[.81,1],[1.3,1],[2.2,0],[3.2,0]] },
+  arcLance: { dur: 1.8, impact: .46, keys: [[0,'idle'],[.17,'groundCoil'],[.32,'focus'],[.46,'channel'],[.67,'castHold'],[.98,'sealArc'],[1.28,'groundCoil'],[1.8,'idle']] },
+  pressArray: { dur: 2.4, impact: .62, keys: [[0,'idle'],[.21,'calibrate'],[.47,'sealArc'],[.62,'vent'],[.91,'lattice'],[1.28,'sealArc'],[1.73,'groundCoil'],[2.4,'idle']] },
+  nullSeal: { dur: 3.2, impact: .81, keys: [[0,'idle'],[.21,'groundCoil'],[.46,'focus'],[.68,'lattice'],[.81,'vent'],[1.13,'castHold'],[1.75,'sealArc'],[2.45,'groundCoil'],[3.2,'idle']] },
+  aimedVolley: { dur: 1.8, impact: .46, keys: [[0,'idle'],[.17,'load'],[.34,'snapAim'],[.46,'recoil'],[.62,'checkTrajectory'],[.91,'clearBreech'],[1.22,'snapAim'],[1.8,'idle']] },
+  bracedLance: { dur: 2.4, impact: .62, keys: [[0,'idle'],[.21,'clearBreech'],[.48,'kneel'],[.62,'recoil'],[.89,'kneel'],[1.28,'checkTrajectory'],[1.89,'clearBreech'],[2.4,'idle']] },
+  relayFanfare: { dur: 3.2, impact: .81, keys: [[0,'idle'],[.25,'clearBreech'],[.56,'slide'],[.81,'splay'],[1.08,'checkTrajectory'],[1.53,'clearBreech'],[2.11,'salute'],[3.2,'idle']] },
   anchor: clip('gather', 'guard', 'gather'),
   vault: clip('gather', 'vault', 'chop'),
   breakline: clip('vault', 'chop', 'brake', { root: [[0,0],[.13,.04],[.28,1],[.43,.86],[.58,0]] }),
@@ -691,7 +706,7 @@ Object.assign(CLIPS, {
 // Phase 11: latch the shield, vent a splice and ratchet into a second shot.
 Object.assign(CLIPS, {
   shieldLatch: { ...clip('gather', 'guard', 'drive'), keys: [[0,'idle'],[.11,'gather'],[.20,'plant'],[.28,'drive'],[.37,'guard'],[.58,'idle']],
-    root: [[0,0],[.18,0],[.28,.7],[.37,.35],[.58,0]] },
+  },
   pressureSplice: { ...clip('focus', 'vent', 'castHold'), keys: [[0,'idle'],[.13,'focus'],[.20,'lattice'],[.28,'vent'],[.44,'castHold'],[.58,'idle']] },
   ratchetBurst: { ...clip('load', 'hipFire', 'recoil'), keys: [[0,'idle'],[.07,'load'],[.17,'kneel'],[.28,'hipFire'],[.39,'recoil'],[.49,'load'],[.58,'idle']] },
   signalCase: clip('calibrate', 'tend', 'lattice'),
@@ -788,7 +803,7 @@ export class Actor {
   }
   alignImpact() {
     if (this.realImpact == null) return;
-    this.age = Math.max(this.age, this.realImpact);
+    this.age = this.realImpact;
     const c = CLIPS[this.clip];
     this.ct = clipClock(this.age, this.realImpact, this.realDuration, c);
     if (c.root) this.rootFrac = sampleRoot(c.root, this.ct);

@@ -176,10 +176,21 @@ export class AudioEngine {
     const r = opts.rank || 1;
     switch (name) {
       case 'studio':
-        this.tone(146.83, .56, { type: 'sine', vol: .12, attack: .04 });
-        this.tone(440, .31, { type: 'triangle', vol: .075, at: .08 });
-        this.tone(493.88, .53, { type: 'triangle', vol: .105, at: .19 });
-        this.tone(987.77, .35, { type: 'sine', vol: .041, at: .20 });
+        this.tone(146.83, .56, { type: 'sine', vol: .12, attack: .04, bus: opts.bus });
+        this.tone(440, .31, { type: 'triangle', vol: .075, at: .08, bus: opts.bus });
+        this.tone(493.88, .53, { type: 'triangle', vol: .105, at: .19, bus: opts.bus });
+        this.tone(987.77, .35, { type: 'sine', vol: .041, at: .20, bus: opts.bus });
+        break;
+      case 'studioExit':
+        this.tone(493.88, .54, { type: 'sine', vol: .061, attack: .04, bus: opts.bus });
+        this.tone(293.66, .47, { type: 'triangle', vol: .052, at: .10, bus: opts.bus });
+        break;
+      case 'countdown':
+        this.tone(440, .13, { type: 'triangle', vol: .14 });
+        break;
+      case 'fight':
+        this.tone(587.33, .24, { type: 'triangle', vol: .16 });
+        this.tone(880, .18, { type: 'sine', vol: .11, at: .065 });
         break;
       case 'windup': this.motif(opts, 'wind'); break;
       case 'cue': this.motif(opts, 'hero'); break;

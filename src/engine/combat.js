@@ -5,6 +5,7 @@ import { RECIPES } from '../data/recipes.js';
 import { CARDS, cardValue, HERO_ANIM, isOffensive, gaugedRank } from '../data/cards.js';
 import { ENEMIES } from '../data/enemies.js';
 import { RNG } from '../core/rng.js';
+import { actionStaging, AFTERMATH, LONG_FUSE } from './rhythm.js';
 
 // Timing values marked "prototype" were set by the beta-feedback patch (players had too little time
 // to read a new hand and build a combo, and enemies acted too often). They are starting points for
@@ -125,6 +126,12 @@ export class Combat {
     this.heldSlots = new Set(); // hand slots whose card is queued or executing (they do not refill)
     this.tactical = !!opts.tactical; // optional Tactical timing (docs/COMBAT_SPEC.md §13.5)
     this.breatherUntil = 0;
+    this.rhythm = !!opts.presentation;
+    this.opening = this.rhythm;
+    this.openingEmergency = 0;
+    this.aftermath = 0;
+    this.presentation = { elapsed: 0, opening: 0, aftermath: 0, windup: 0, followThrough: 0 };
+    this.rhythmRemainder = 0;
 
     // ── party: three heroes, one HP pool (heroes never fall; defeat is the pool reaching 0) ──
     this.party = opts.party.map((p) => ({ id: p.id, name: PARTY_DEFS[p.id].name, def: RULES.DEFENSE[p.id] || 0, st: {} }));
@@ -164,7 +171,7 @@ export class Combat {
       damage: 0, maxHit: 0, combos: 0, perfect: 0, cashouts: 0, forced: 0, longest: 0, churns: 0, stashes: 0,
       reservePlays: 0, relays: 0, crosses: 0, steps: 0, guardGained: 0, guardAbsorbed: 0, interference: 0,
       variantPlays: { A: 0, B: 0, EX: 0 }, cardsPlayed: 0, momentumSpent: 0, flowGained: 0, longCombos: 0,
-      autoCashouts: 0, autoPerfects: 0, autoSingles: 0, damageTaken: 0, interferencePayoffs: 0, bestComboDamage: 0, finishers: 0,
+      autoCashouts: 0, autoPerfects: 0, autoSingles: 0, flowExpirations: 0, damageTaken: 0, interferencePayoffs: 0, bestComboDamage: 0, finishers: 0,
       basics: 0, artes: 0, supports: 0, momentumGained: 0, rejected: 0, byHero: { V: 0, C: 0, S: 0 }, strandedChurns: 0,
       // Phase 5: commands, chains by number of heroes, time by player state, hero Recovery
       commands: 0, cancelled: 0, chainHeroes: { 1: 0, 2: 0, 3: 0 }, chainCards: 0, chainArtes: 0, relayMomentum: 0,
@@ -197,6 +204,7 @@ export class Combat {
     this.firstCombo = true;
 
     this.refill();
+    if (!this.hand.some(Boolean)) this.opening = false;
     this.emit({ type: 'start' });
   }
 
@@ -478,7 +486,7 @@ export class Combat {
     if (this.phase === 'END') return { ok: false, reason: 'end', text: 'Battle over' };
     if (d.category === 'junk') return { ok: false, reason: 'junk', text: 'Glitch: Churn to clear' };
     if (this.isLocked(uid)) return { ok: false, reason: 'locked', text: { k: 'Locked {s}s', p: { s: { n: this.lockLeft(uid), d: 1 } } } };
-    if (this.phase === 'RECOVER') return { ok: false, reason: 'recover', text: 'Breather' };
+    if (this.phase === 'RECOVER' && !this.aftermath) return { ok: false, reason: 'recover', text: 'Breather' };
     if (!projection && this.queueFull()) return { ok: false, reason: 'queue', text: 'Queue full' };
     const cost = d.cost || 0;
     const short = () => ({ ok: false, reason: 'momentum', text: { k: 'Needs {n} Momentum', p: { n: cost } } });
@@ -524,7 +532,9 @@ export class Combat {
   // Ending a chain (projected): a Perfect needs the last card to be an arte; Cash Out needs 2+ cards
   // ending on a basic attack. Neither while a Relay is the last thing queued, or after a finish.
   finishable(mode, P = this.proj()) {
-    if (!P.open || P.finish || P.ending || P.lastCmd === 'relay') return false;
+    if (!P.open || P.finish || P.ending) return false;
+    if (mode === 'normal') return P.cards > 0;
+    if (P.lastCmd === 'relay') return false;
     if (mode === 'perfect') return P.last === 'arte';
     return P.cards >= RULES.CASHOUT_MIN && P.last === 'basic';
   }
@@ -699,6 +709,12 @@ export class Combat {
   commit(uid, o = {}) {
     const chk = this.check(uid, o);
     if (!chk.ok) return { ok: false, chk };
+    this.opening = false;
+    if (this.aftermath) {
+      this.aftermath = 0;
+      this.phase = 'PRE';
+      this.emit({ type: 'ready' });
+    }
     const d = this.def(uid);
     let slot = -1;
     if (chk.zone === 'reserve') this.reserve.splice(this.reserve.indexOf(uid), 1);
@@ -737,7 +753,7 @@ export class Combat {
   // when nothing is pending. The ending is decided from what has executed by then.
   commitFinish(mode) {
     const P = this.proj();
-    if (!mode) mode = this.finishable('perfect', P) ? 'perfect' : 'cashout';
+    if (!mode) mode = 'normal';
     if (!this.finishable(mode, P) || this.phase !== 'ACTIVE') {
       const text = this.phase !== 'ACTIVE' ? 'No combo running' : P.finish || P.ending ? 'Combo ending' : P.lastCmd === 'relay' ? 'Play a card after the Relay' : mode === 'perfect' ? 'Play an arte to finish' : P.last === 'arte' ? 'Play an arte to finish' : 'Needs 2+ cards';
       this.emit({ type: 'reject', reason: mode === 'perfect' ? 'finish' : 'cashout', text });
@@ -853,7 +869,7 @@ export class Combat {
           if (this.queue.length) this.revalidateQueue(); // an effect may have changed the chain
           continue;
         }
-        if (x.resolved && this.t >= x.endAt - 1e-9) {
+        if (x.resolved && this.t >= x.endAt - 1e-9 && !(x.tail > 1e-9)) {
           this.executing = null;
           this.completeCmd(x.cmd);
           if (this.phase === 'END') return;
@@ -861,7 +877,7 @@ export class Combat {
         }
         return;
       }
-      if (!this.queue.length) return;
+      if (!this.queue.length || this.aftermath > 0) return;
       this.revalidateQueue();
       if (!this.queue.length) { this.abortEmptyChain(); return; }
       this.startCmd(this.queue.shift());
@@ -885,7 +901,10 @@ export class Combat {
     const anim = this.cmdAnim(cmd);
     const dur = cmd.type === 'finish' ? 0 : cmd.type === 'relay' ? RULES.RELAY_TIME : RULES.ACTION_TIME;
     const at = Math.min(dur, RULES.RESOLVE_AT[anim] !== undefined ? RULES.RESOLVE_AT[anim] : 0.3);
-    this.executing = { cmd, start: this.t, resolveAt: this.t + at, endAt: this.t + dur, resolved: false, anim };
+    const show = this.rhythm ? actionStaging(cmd.type, this.def(cmd.uid), at, dur) : { impact: at, duration: dur };
+    const windup = Math.max(0, show.impact - at);
+    this.executing = { cmd, start: this.t, resolveAt: this.t + at, endAt: this.t + dur, resolved: false, anim,
+      windup, tail: Math.max(0, show.duration - dur - windup), show };
     this.stats.commands++;
     this.emit({ type: 'execStart', id: cmd.id, cmdType: cmd.type, hero: cmd.hero, uid: cmd.uid || null, to: cmd.to || null, dur, at });
     if (cmd.type === 'card' || cmd.type === 'support') {
@@ -895,9 +914,9 @@ export class Combat {
       if (cmd.type === 'card' && c && c.segCards > 0) seq = seqCheck(c.rank, c.variant, cmd.rank, cmd.variant, this.crossIsStep());
       this.emit({
         type: 'act', who: cmd.hero, anim, card: d.name, id: d.id, category: d.category, rank: cmd.rank, variant: cmd.variant, cmd: cmd.id,
-        kind: seq.kind, step: !!seq.step, cross: !!seq.cross, relay: !!(c && cmd.type === 'card' && c.segCards === 0 && c.relays), big: d.category === 'arte', fromReserve: cmd.zone === 'reserve', at, dur,
+        kind: seq.kind, step: !!seq.step, cross: !!seq.cross, relay: !!(c && cmd.type === 'card' && c.segCards === 0 && c.relays), big: d.category === 'arte', fromReserve: cmd.zone === 'reserve', at: show.impact, dur: show.duration,
       });
-    } else if (cmd.type === 'relay') this.emit({ type: 'relayStart', from: cmd.from, to: cmd.to, cmd: cmd.id, at, dur });
+    } else if (cmd.type === 'relay') this.emit({ type: 'relayStart', from: cmd.from, to: cmd.to, cmd: cmd.id, at: show.impact, dur: show.duration });
   }
   resolveCmd(cmd) {
     const previous = this.presentationCue;
@@ -910,6 +929,7 @@ export class Combat {
       else if (cmd.type === 'finish') this.resolveFinish(cmd);
     } finally {
       this.presentationCue = previous;
+      this.settleVictoryCombo();
     }
   }
   // Execution complete: a support performer starts Recovery; the first card of a chain, each Relay
@@ -944,8 +964,27 @@ export class Combat {
     const c = this.combo;
     if (!c || c.pendingEnd || this.chainPending() || this.phase !== 'ACTIVE') return;
     if (!c.cards.length || this.hasContinuation() || this.relayStillPossible() || this.techniqueAvailable()) return;
-    const type = this.lastIsArte() ? 'perfect' : c.cards.length >= RULES.CASHOUT_MIN ? 'cashout' : 'single';
-    this.finishCombo(type, true);
+    this.finishCombo(this.normalEnding(), true);
+  }
+
+  normalEnding() {
+    return this.lastIsArte() ? 'perfect' : this.combo.cards.length >= RULES.CASHOUT_MIN ? 'cashout' : 'single';
+  }
+
+  expireFlow() {
+    const c = this.combo;
+    this.autoFinish();
+    if (this.combo !== c || this.chainPending() || !c.cards.length) return;
+    const extra = this.relics.has('long_fuse') && !c.fuseUsed ? Math.min(LONG_FUSE, this.flowCap() - this.t) : 0;
+    if (extra > 0.01) {
+      c.fuseUsed = true;
+      c.deadline = this.t + extra;
+      this.stats.flowGained += extra;
+      this.emit({ type: 'flow', amount: extra, source: 'long_fuse' });
+      return;
+    }
+    this.stats.flowExpirations++;
+    this.finishCombo(this.normalEnding(), true);
   }
   // End the chain now if nothing of it is executing, otherwise as soon as the executing command
   // completes. Unstarted chain commands are cancelled at once (docs/COMBAT_SPEC.md §12.3, §16).
@@ -1281,7 +1320,7 @@ export class Combat {
     if (!c) return;
     const P = this.baseProj();
     if (!this.finishable(cmd.mode, P)) return; // no longer possible (an earlier command was dropped)
-    this.finishCombo(cmd.mode);
+    this.finishCombo(cmd.mode === 'normal' ? this.normalEnding() : cmd.mode);
   }
 
   // the end-of-chain button: FINISH after an arte (a Perfect), CASH OUT after a basic attack
@@ -1498,6 +1537,7 @@ export class Combat {
     this.emit({ type: 'churn', uid, slot, junk });
     this.refill(uid);
     const drew = this.hand[slot];
+    if (this.opening && stranded && ++this.openingEmergency >= this.cards.size && this.stranded()) this.opening = false;
     if (churnLog && this.combo) {
       churnLog.drew = drew || null;
       if (drew && drew !== uid && this.phase === 'ACTIVE') this.combo.churnDraws.add(drew);
@@ -1607,12 +1647,13 @@ export class Combat {
   }
 
   resolveComboEnd(c, type, automatic) {
+    const momentum = this.stats.momentumGained, charges = this.churn.charges;
     if (automatic) this.stats[{ cashout: 'autoCashouts', perfect: 'autoPerfects', single: 'autoSingles' }[type]]++;
     this.cancelChainCmds('end'); // chain commands that have not started are cancelled (spec §16)
     // the last segment closes: its hero recovers
     this.startRecovery(c.hero, RULES.RECOVER_SEGMENT + RULES.RECOVER_PER_CARD * c.segCards, 'segment');
     // Dead Drop stored echoes release on a Perfect or Cash Out
-    if (type === 'cashout') this.payout(1, true);
+    if (type === 'cashout' && this.phase !== 'END') this.payout(1, true);
     if ((type === 'perfect' || type === 'cashout') && c.stored.length) {
       const idx = c.cards.map((e, i) => [e.dmg, i]).sort((a, b) => b[0] - a[0])[0];
       for (const s of c.stored) if (idx && idx[0] > 0) this.echo(idx[1], s.mult, null);
@@ -1645,7 +1686,6 @@ export class Combat {
       }
     } else if (type === 'forced') {
       this.stats.forced++;
-      if (c.cards.length >= RULES.CASHOUT_MIN && this.relics.has('long_fuse')) this.payout(0.5);
     }
     this.evalRecipes(c, { kind: 'end', end: type });
     const summary = {
@@ -1679,11 +1719,14 @@ export class Combat {
       }
     }
     this.history.push(summary);
-    this.emit({ type: 'comboEnd', kind: type, len: summary.len, damage: c.damage, finisher, automatic, relays: c.relays, owners: c.owners.slice(), hero: c.hero });
+    this.emit({ type: 'comboEnd', kind: type, len: summary.len, damage: c.damage, finisher, automatic, relays: c.relays,
+      owners: c.owners.slice(), hero: c.hero, momentum: this.stats.momentumGained - momentum,
+      churn: Math.max(0, this.churn.charges - charges) });
     this.combo = null;
     if (this.phase === 'END') return;
     this.phase = 'RECOVER';
     this.breatherUntil = this.t + RULES.RECOVER[type];
+    if (this.rhythm) this.aftermath = type === 'single' ? 1.1 : AFTERMATH;
   }
 
   // ───────────────────────── EX Combos (Phase 7) ─────────────────────────
@@ -2132,6 +2175,29 @@ export class Combat {
   // ───────────────────────── time ─────────────────────────
   update(dt) {
     if (this.phase === 'END') return;
+    if (this.rhythm) {
+      this.rhythmRemainder += Math.min(dt, 0.25);
+      const step = 1 / 60;
+      while (this.rhythmRemainder >= step - 1e-9 && this.phase !== 'END') {
+        this.rhythmRemainder -= step;
+        this.presentation.elapsed += step;
+        const x = this.executing;
+        if (this.opening) this.presentation.opening += step;
+        else if (this.aftermath > 1e-9) {
+          this.presentation.aftermath += step;
+          this.aftermath = this.aftermath <= step + 1e-9 ? 0 : this.aftermath - step;
+        } else if (x?.windup > 1e-9) {
+          this.presentation.windup += step;
+          x.windup = Math.max(0, x.windup - step);
+        } else if (x?.tail > 1e-9 && this.t >= x.endAt - 1e-9) {
+          this.presentation.followThrough += step;
+          x.tail = Math.max(0, x.tail - step);
+          if (x.tail <= 1e-9) this.processQueue();
+        } else if (this.hold > 1e-9) this.hold = Math.max(0, this.hold - step);
+        else this.step(step);
+      }
+      return;
+    }
     let remaining = Math.min(dt, 0.25);
     while (remaining > 1e-6 && this.phase !== 'END') {
       const step = Math.min(remaining, 1 / 60);
@@ -2163,8 +2229,7 @@ export class Combat {
         c.graceUsed += held;
       }
       if (!this.executing && t >= c.deadline && !c.pendingEnd) {
-        this.autoFinish();
-        if (this.combo === c) this.requestEnd('forced');
+        this.expireFlow();
       }
     }
     if (this.phase === 'RECOVER' && t >= this.breatherUntil) {
@@ -2206,7 +2271,7 @@ export class Combat {
       if (this.churn.regen >= RULES.CHURN_REGEN) {
         this.churn.regen = 0;
         this.churn.charges++;
-        this.emit({ type: 'churnGain', n: 1 });
+        this.emit({ type: 'churnGain', n: 1, source: 'regen' });
       }
     } else this.churn.regen = 0;
 
@@ -2259,11 +2324,22 @@ export class Combat {
     if (this.hp <= 0) victory = false;
     else if (this.enemies.every((e) => !e.alive)) victory = true;
     if (victory === null) return;
+    if (victory && this.combo?.cards.length) this.terminalCombo = this.combo;
+    const x = this.executing;
+    this.terminalTail = this.rhythm && x?.resolved ? x.show.duration - x.show.impact : 0;
     this.phase = 'END';
     this.endCleanup();
     this.combo = null;
     this.result = { victory };
-    this.emit({ type: victory ? 'victory' : 'defeat' });
+    if (!this.resolvingCmd) this.settleVictoryCombo();
+    this.emit({ type: victory ? 'victory' : 'defeat', tail: this.terminalTail });
+  }
+  settleVictoryCombo() {
+    if (!this.terminalCombo) return;
+    this.combo = this.terminalCombo;
+    this.terminalCombo = null;
+    this.resolveComboEnd(this.combo, this.combo.pendingEnd === 'cashout' || this.combo.closeAsCashOut ? 'cashout' : this.normalEnding(), true);
+    this.combo = null;
   }
   // Victory or defeat mid-queue (spec §16): waiting commands are cancelled (cards back, no rewards);
   // a command that started but has not resolved keeps its card out of play (to the discard pile)

@@ -1,5 +1,5 @@
 // Battle screen: owns the Combat instance for one encounter, renders the hand/controls,
-// handles touch gestures (tap = play, swipe down = Churn, swipe up = Reserve, hold = details).
+// handles touch gestures and direct mouse Play, Churn and Reserve on the hand.
 import { Combat, RULES } from '../engine/combat.js';
 import { CARDS, isOffensive } from '../data/cards.js';
 import { DEV_REMARKS } from '../data/story.js';
@@ -85,14 +85,17 @@ function recipeResultParts(sum) {
 }
 
 export class BattleScreen {
-  constructor(app, setup, onEnd) {
+  constructor(app, setup, onEnd, restoring = false) {
     this.app = app;
     this.setup = setup;
     this.onEnd = onEnd;
-    this.combat = new Combat(setup);
+    this.combat = new Combat({ ...setup, presentation: true });
+    this.resumeStage = restoring ? 'ready' : null;
+    this.countdown = 0;
+    this.recapLeft = 0;
+    this.finishLeft = 0;
     this.slots = Array.from({ length: RULES.HAND }, () => ({ uid: null, el: null }));
     this.causes = {};
-    this.endTimer = null;
     this.ended = false;
     this.remarkCooldown = 0;
     this.cashStreak = 0;
@@ -114,9 +117,12 @@ export class BattleScreen {
     this.field = h('div', { class: 'field' }, this.canvas);
     this.topbar = h('div', { class: 'battle-top' });
     this.bannerEl = h('div', { class: 'banner-layer' });
+    this.phaseEl = h('div', { class: 'battle-phase', role: 'status' });
+    this.recapEl = h('div', { class: 'battle-recap', role: 'status', hidden: true });
+    this.hintEl = h('div', { class: 'battle-hint', role: 'status', hidden: true });
     this.exEl = h('div', { class: 'ex-rail', role: 'region', 'aria-label': t('EX Combos') });
     this.tutEl = h('div', { class: 'tut-layer', hidden: true });
-    this.field.append(this.topbar, this.bannerEl);
+    this.field.append(this.topbar, this.bannerEl, this.phaseEl, this.recapEl, this.hintEl);
     // deck area
     this.chipsEl = h('div', { class: 'combo-chips' });
     this.nextEl = h('div', { class: 'combo-next' });
@@ -157,7 +163,7 @@ export class BattleScreen {
       this.handEl.append(el);
     });
     // controls
-    this.cashBtn = h('button', { class: 'ctl cash', type: 'button' }, h('span', { class: 'ctl-main' }), h('span', { class: 'ctl-sub' }, ''));
+    this.cashBtn = h('button', { class: 'ctl cash optional-end', type: 'button' }, h('span', { class: 'ctl-main' }));
     this.cashBtn.addEventListener('click', () => this.doCashOut());
     this.flowBtn = h('button', { class: 'ctl mom', type: 'button' }, h('span', { class: 'ctl-main' }), h('span', { class: 'ctl-sub' }, ''));
     this.flowBtn.addEventListener('click', () => this.doSpend('flow'));
@@ -171,7 +177,7 @@ export class BattleScreen {
       this.partyHpEl, h('div', { class: 'ctl-row' }, this.momEl),
       h('div', { class: 'ctl-row two' }, this.flowBtn, this.guardBtn),
       h('div', { class: 'ctl-row two' }, this.guardEl, this.churnEl),
-      this.cashBtn);
+      this.app.desktop ? null : this.cashBtn);
     this.deck = h('div', { class: 'deck' }, this.exEl, strip, h('div', { class: 'row' }, this.reserveEl, this.handEl, this.controls));
     this.root.append(this.field, this.deck, this.tutEl);
     clear(root).append(this.root);
@@ -191,6 +197,12 @@ export class BattleScreen {
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || this.app.modalOpen() || this.app.desktopInactive) return;
       const r = this.canvas.getBoundingClientRect();
+      if (this.resumeStage) {
+        const uid = this.view.hitTest(e.clientX - r.left, e.clientY - r.top);
+        if (uid && this.resumeStage === 'ready') this.showEnemyDetail(uid);
+        return;
+      }
+      if (this.blocked()) return;
       const hero = this.view.heroHitTest(e.clientX - r.left, e.clientY - r.top);
       if (hero) { this.doSelectHero(hero); return; }
       if (this.pick) { this.endPick(true); return; }
@@ -224,6 +236,7 @@ export class BattleScreen {
 
   // Fixed labels; called on mount and after a language switch.
   applyLabels() {
+    this.phaseKey = null;
     this.reserveEl.querySelector('.zone-label').textContent = t('RESERVE');
     this.exEl.setAttribute('aria-label', t('EX Combos'));
     this.nextCell.querySelector('.nc-label').textContent = t('NEXT CARD');
@@ -238,7 +251,7 @@ export class BattleScreen {
       hint.dataset.churn = '↓ ' + t('CHURN');
       hint.dataset.reserve = '↑ ' + t('RESERVE');
     }
-    this.cashBtn.querySelector('.ctl-main').textContent = t('CASH OUT');
+    this.cashBtn.querySelector('.ctl-main').textContent = t('End combo');
     this.flowBtn.querySelector('.ctl-main').textContent = t('+FLOW');
     this.guardBtn.querySelector('.ctl-main').textContent = t('+GUARD');
   }
@@ -250,10 +263,9 @@ export class BattleScreen {
     }
     for (const [i, slot] of this.slots.entries()) {
       if (slot.box) slot.box.dataset.shortcut = this.app.keyLabel(`play${i + 1}`);
-      if (slot.store) slot.store.title = `${t('RESERVE')} · ${this.app.keyLabel(`store${i + 1}`)}`;
     }
     this.targetChip.title = `${t('Next target')} · ${this.app.keyLabel('target')}`;
-    this.cashBtn.title = `${t('Finish / Cash Out')} · ${this.app.keyLabel('finish')}`;
+    this.cashBtn.title = `${t('End combo')} · ${this.app.keyLabel('finish')}`;
     this.flowBtn.title = `${t('+FLOW')} · ${this.app.keyLabel('flow')}`;
     this.guardBtn.title = `${t('+GUARD')} · ${this.app.keyLabel('guard')}`;
     this.resSig = undefined;
@@ -292,7 +304,6 @@ export class BattleScreen {
 
   destroy() {
     window.removeEventListener('keydown', this.keyHandler);
-    clearTimeout(this.endTimer);
   }
 
   renderTop() {
@@ -312,6 +323,39 @@ export class BattleScreen {
   }
 
   // ───────────────────────── gestures ─────────────────────────
+  blocked() {
+    return this.resumeStage || this.app.paused || this.ended || this.lessonOpen || this.app.modalOpen() || this.app.desktopInactive;
+  }
+
+  confirmReady() {
+    if (this.resumeStage !== 'ready' || this.app.paused || this.app.desktopInactive || this.app.modalOpen()) return;
+    this.resumeStage = 'countdown';
+    this.countdown = 3;
+    this.updatePhaseLabel();
+  }
+
+  updatePhaseLabel() {
+    const stage = this.resumeStage;
+    const c = this.combat;
+    const key = stage === 'countdown' ? String(Math.ceil(this.countdown)) : stage ||
+      (this.fightLeft > 0 ? 'fight' : c.opening ? 'preparation' : c.aftermath > 0 ? 'aftermath' : '');
+    if (this.phaseKey === key) return;
+    this.phaseKey = key;
+    this.phaseEl.hidden = !key;
+    this.phaseEl.dataset.stage = stage || key;
+    clear(this.phaseEl);
+    if (stage === 'ready') {
+      this.phaseEl.append(h('span', {}, t('Restored to the start of this encounter.')), btn(t('Ready to fight'), () => this.confirmReady(), 'primary small'));
+    } else if (stage === 'countdown') {
+      this.phaseEl.textContent = key;
+      this.app.audio.sfx('countdown');
+    } else if (key === 'fight') {
+      this.phaseEl.textContent = t('FIGHT');
+      this.app.audio.sfx('fight');
+    } else if (key === 'preparation') this.phaseEl.textContent = t('Prepare · play a card to start');
+    else if (key === 'aftermath') this.phaseEl.textContent = t('Prepare your next move');
+  }
+
   bindGestures(box, i) {
     let g = null;
     const cardOf = () => this.slots[i].el;
@@ -322,7 +366,8 @@ export class BattleScreen {
       g = null;
     };
     box.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || e.target.closest('.hand-store') || this.app.modalOpen() || this.app.desktopInactive) return;
+      if (e.button === 1) { e.preventDefault(); return; }
+      if (e.button !== 0 || this.blocked()) return;
       const uid = this.slots[i].uid;
       if (!uid && !g && this.combat.heldSlots.has(i)) { this.cancelSlot(i); e.preventDefault(); return; }
       if (!uid || g) return;
@@ -357,9 +402,15 @@ export class BattleScreen {
     };
     box.addEventListener('pointerup', (e) => finish(e, false));
     box.addEventListener('pointercancel', (e) => finish(e, true));
+    box.addEventListener('auxclick', (e) => {
+      if (e.button !== 1) return;
+      e.preventDefault();
+      const uid = this.slots[i].uid;
+      if (uid) this.doStash(uid);
+    });
     box.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      if (this.app.desktop && e.button === 2 && !this.app.modalOpen() && !this.app.desktopInactive && !this.lessonOpen) {
+      if (e.button === 2 && e.pointerType !== 'touch' && !this.blocked()) {
         const uid = this.slots[i].uid;
         if (uid) this.doChurn(uid);
       }
@@ -376,6 +427,13 @@ export class BattleScreen {
     if (e.key === 'Escape' && this.pick) { this.endPick(true); e.preventDefault(); return; }
     if (e.key === 'Escape') { this.app.pause(); e.preventDefault(); return; }
     if (this.app.paused) return;
+    if (this.resumeStage) {
+      if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey) this.confirmReady();
+      else if (this.resumeStage === 'ready' && keyAction(this.app.keys, e) === 'enemyInfo') this.showEnemyDetail(c.target);
+      else if (e.key === 'Tab' || (this.resumeStage === 'ready' && e.key === ' ' && e.target.closest?.('.battle-phase button'))) return;
+      e.preventDefault();
+      return;
+    }
     const action = keyAction(this.app.keys, e) || (!this.app.desktop && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey &&
       (e.code === 'Enter' ? 'finish' : e.code === 'Delete' ? 'takeBack' : null));
     if (!action) return;
@@ -400,6 +458,7 @@ export class BattleScreen {
   }
 
   cycleTarget(direction = 1) {
+    if (this.blocked()) return;
     const c = this.combat;
     const alive = c.aliveEnemies();
     if (alive.length < 2) return;
@@ -410,7 +469,7 @@ export class BattleScreen {
 
   // ───────────────────────── actions ─────────────────────────
   doPlay(uid, opts) {
-    if (this.app.paused || this.ended || this.lessonOpen || this.app.modalOpen() || this.app.desktopInactive) return;
+    if (this.blocked()) return;
     const c = this.combat;
     if (!c.check(uid, opts).ok) return;
     const def = c.def(uid);
@@ -433,7 +492,7 @@ export class BattleScreen {
   }
 
   doChurn(uid) {
-    if (this.app.paused || this.ended || this.lessonOpen || this.app.modalOpen() || this.app.desktopInactive) return;
+    if (this.blocked()) return;
     const r = this.combat.churnCard(uid);
     if (r.ok) { this.causes[uid] = 'churn'; this.app.audio.sfx('churn'); }
     else this.app.audio.sfx('reject');
@@ -441,7 +500,7 @@ export class BattleScreen {
   }
 
   doStash(uid) {
-    if (this.app.paused || this.ended || this.lessonOpen || this.app.modalOpen() || this.app.desktopInactive) return;
+    if (this.blocked()) return;
     const r = this.combat.stash(uid);
     if (r.ok) { this.causes[uid] = 'stash'; this.app.audio.sfx('stash'); }
     else this.app.audio.sfx('reject');
@@ -450,14 +509,14 @@ export class BattleScreen {
 
   // the end-of-combo button: FINISH after an arte (a Perfect), CASH OUT otherwise
   doCashOut() {
-    if (this.app.paused || this.ended) return;
+    if (this.blocked()) return;
     const r = this.combat.finishOrCashOut();
     if (!r.ok) this.app.audio.sfx('reject');
     this.afterAction();
   }
 
   doSelectHero(id) {
-    if (this.app.paused || this.ended) return;
+    if (this.blocked()) return;
     if (this.pick) {
       const { uid, item } = this.pick;
       if (item && !this.combat.check(uid, { performer: id }).ok) {
@@ -499,14 +558,14 @@ export class BattleScreen {
     if (q) this.doCancel(q.id);
   }
   doCancel(id) {
-    if (this.app.paused || this.ended) return;
+    if (this.blocked()) return;
     const ok = this.combat.cancelCmd(id);
     this.app.audio.sfx(ok ? 'click' : 'reject');
     this.afterAction();
   }
 
   doSpend(kind) {
-    if (this.app.paused || this.ended) return;
+    if (this.blocked()) return;
     const r = kind === 'flow' ? this.combat.spendMomentumFlow() : this.combat.spendMomentumGuard();
     this.app.audio.sfx(r.ok ? (kind === 'flow' ? 'flow-extension' : 'guardUp') : 'reject');
     if (!r.ok && r.text) this.flashNote(msg(r.text));
@@ -522,25 +581,50 @@ export class BattleScreen {
   // ───────────────────────── frame ─────────────────────────
   frame(dt) {
     const c = this.combat;
-    if (!this.app.paused && !this.app.desktopInactive) {
+    const running = !this.app.paused && !this.app.desktopInactive && !document.hidden;
+    if (running) {
       this.view.update(dt);
-      c.update(dt);
+      if (this.resumeStage === 'countdown') {
+        this.countdown = Math.max(0, this.countdown - dt);
+        if (this.countdown <= 1e-6) {
+          this.resumeStage = null;
+          c.opening = false;
+          this.fightLeft = .65;
+        }
+      } else if (!this.resumeStage) {
+        this.fightLeft = Math.max(0, (this.fightLeft || 0) - dt);
+        c.update(dt);
+      }
       this.consumeEvents(c.drainEvents());
+      this.recapLeft = Math.max(0, this.recapLeft - dt);
+      if (!this.recapLeft || c.combo) this.recapEl.hidden = true;
+      if (this.contextHint && (this.view.time >= this.contextHint.until || !this.contextHint.lesson.when(c, this.contextHint.context))) {
+        this.contextHint = null;
+        this.hintEl.hidden = true;
+      }
       this.remarkCooldown = Math.max(0, this.remarkCooldown - dt);
       this.lessons.poll -= dt;
       if (this.lessons.poll <= 0) { this.lessons.poll = 0.2; this.maybeLesson(); }
     }
-    if ((!this.app.paused && !this.app.desktopInactive) || this.paintRequested) {
+    if (running || this.paintRequested) {
       this.paintRequested = false;
       this.view.draw();
-      if (!this.app.paused && !this.app.desktopInactive) this.updateHud(false);
+      if (running) this.updateHud(false);
     }
     if (c.phase === 'END' && !this.ended) {
       this.ended = true;
+      this.finishLeft = (c.terminalTail || 0) + (c.result.victory ? 1.7 : 2.2);
+      this.resultCue = false;
+    }
+    if (this.ended && running && this.finishLeft > 0) {
+      this.finishLeft -= dt;
       const win = c.result.victory;
-      this.app.audio.sfx(win ? 'victory' : 'defeat');
-      this.banner(win ? t('VICTORY') : t('DEFEAT'), win ? t('Signal holds') : t('The party falls'), win ? 'gold' : 'bad');
-      this.endTimer = setTimeout(() => this.onEnd(c.outcome(), c), win ? 1700 : 2200);
+      if (!this.resultCue && this.finishLeft <= (win ? 1.7 : 2.2)) {
+        this.resultCue = true;
+        this.app.audio.sfx(win ? 'victory' : 'defeat');
+        this.banner(win ? t('VICTORY') : t('DEFEAT'), win ? t('Signal holds') : t('The party falls'), win ? 'gold' : 'bad');
+      }
+      if (this.finishLeft <= 0) this.onEnd(c.outcome(), c);
     }
   }
 
@@ -577,6 +661,14 @@ export class BattleScreen {
   }
 
   onComboEnd(ev) {
+    const heading = ev.kind === 'perfect' ? (ev.finisher ? t('FINISHER') : t('PERFECT')) :
+      ev.kind === 'cashout' ? t('CASH OUT') : t('Attack complete');
+    this.recapEl.replaceChildren(h('b', {}, heading),
+      h('span', {}, t('{n} {n|card|cards} · {d} dmg', { n: ev.len, d: ev.damage })),
+      ev.momentum ? h('span', {}, t('+{n} Momentum', { n: ev.momentum })) : '',
+      ev.churn ? h('span', {}, t('+{n} Churn', { n: ev.churn })) : '');
+    this.recapEl.hidden = false;
+    this.recapLeft = ev.kind === 'single' ? 1.1 : 2.4;
     if (ev.kind === 'cashout') this.cashStreak++;
     else this.cashStreak = 0;
     if (ev.kind === 'perfect') this.perfectStreak++;
@@ -660,12 +752,29 @@ export class BattleScreen {
 
   maybeLesson() {
     const c = this.combat;
-    if (!this.app.settings.hints || this.lessonOpen || this.ended || this.app.paused || this.pick || c.phase === 'END') return;
+    if (!this.app.settings.hints || this.blocked() || this.pick || c.phase === 'END' || this.contextHint) return;
     const L = this.lessons;
     if (L.shown >= (this.setup.tutorial ? LESSON_PACE.perBattle.tutorial : LESSON_PACE.perBattle.normal)) return;
     if (c.t - L.lastAt < LESSON_PACE.gap) return;
-    const r = pickLesson(c, { seen: this.app.meta.tut, flags: L.flags, kind: this.setup.kind, tutorial: !!this.setup.tutorial, tactical: !!c.tactical, exKnown: knownDiscoveries(this.app.meta.combos).length, exBanner: !!this.exEl.querySelector('.banner.tone-ex:not(.out)') });
-    if (r) this.showLesson(r.lesson, r.anchor);
+    const safe = !c.executing && !c.queue.length && (c.opening || c.aftermath > 0 || c.flowHeld());
+    const context = { seen: this.app.meta.tut, flags: L.flags, kind: this.setup.kind, tutorial: !!this.setup.tutorial,
+      tactical: !!c.tactical, exKnown: knownDiscoveries(this.app.meta.combos).length, exBanner: !!this.exEl.querySelector('.banner.tone-ex:not(.out)'),
+      // Queue lessons need their live context and stay inline. Defer other lessons past wind-up.
+      allowed: (lesson) => !c.executing || c.executing.resolved || ['queue', 'cancel'].includes(lesson.key) };
+    const r = pickLesson(c, context);
+    if (!r) return;
+    if (safe && this.setup.tutorial && r.lesson.intro) this.showLesson(r.lesson, r.anchor);
+    else {
+      const lesson = r.lesson;
+      const [title, body] = block('lessons', lesson.key, [lesson.title, lesson.body]);
+      this.contextHint = { lesson, context, until: this.view.time + 5.5 };
+      this.hintEl.replaceChildren(h('b', {}, title), h('span', { html: this.app.inputInstructions(lesson.key, body) }));
+      this.hintEl.hidden = false;
+      this.app.meta.tut[lesson.key] = true;
+      this.app.saveMeta();
+      L.shown++;
+      L.lastAt = c.t;
+    }
   }
   // also used by tools (i18n-layout) to show a given lesson
   showLessonByKey(key) {
@@ -794,6 +903,7 @@ export class BattleScreen {
 
   // ───────────────────────── HUD ─────────────────────────
   updateHud(force) {
+    this.updatePhaseLabel();
     if (force) this.paintRequested = true;
     const c = this.combat;
     this.updateHand();
@@ -846,7 +956,7 @@ export class BattleScreen {
         if (P.finish) this.setNext(t('Finishing the combo…'));
         else if (P.lastCmd === 'relay') this.setNext(t('<b>{hero}</b>: start with a basic attack ◆', { hero }));
         // narrow strips (phones) drop "higher arte": the cards say whether one is playable
-        else if (P.last === 'arte') this.setNext(c.relayStillPossible() ? (narrowStrip ? t('<b>{hero}</b>: RELAY ⇄ or FINISH', { hero }) : t('<b>{hero}</b>: higher arte, RELAY ⇄ or FINISH', { hero })) : t('<b>{hero}</b>: a higher arte, or FINISH', { hero }));
+        else if (P.last === 'arte') this.setNext(c.relayStillPossible() ? (narrowStrip ? t('<b>{hero}</b>: Relay or let the Perfect settle', { hero }) : t('<b>{hero}</b>: higher Arte or Relay', { hero })) : t('<b>{hero}</b>: higher Arte or await Perfect', { hero }));
         else this.setNext(P.hasBasic && !narrowStrip ? t('NEXT <b>rank {n}+</b> · {hero}\'s arte or a basic attack', { n: Math.min(9, P.rank + 1), hero }) : t('NEXT <b>rank {n}+</b>', { n: Math.min(9, P.rank + 1) }));
       } else {
         const st = c.starter();
@@ -907,22 +1017,7 @@ export class BattleScreen {
     const free = (c.relics.has('beta_badge') && !c.churn.freeUsed) || c.stranded();
     set('_ch', (v) => (this.churnEl.innerHTML = v), `<span class="ic">⟲</span><span class="dots">${dots}</span><span class="lblwrap"><span class="lbl">${t('CHURN')}</span>${free ? `<span class="free">${t('FREE')}</span>` : ''}</span>`);
     // cash out / finish (queued behind waiting commands when there are any)
-    const fin = c.canFinish();
-    const can = c.canCashOut();
-    const finishing = P.finish;
-    set('_cm', (v) => (this.cashBtn.querySelector('.ctl-main').textContent = v), finishing ? t('FINISHING') : fin ? t('FINISH ★') : t('CASH OUT'));
-    this.cashBtn.classList.toggle('finish', fin || finishing);
-    this.cashBtn.disabled = (!can && !fin) || finishing;
-    const sub = this.cashBtn.querySelector('.ctl-sub');
-    if (finishing) {
-      set('_cs', (v) => (sub.textContent = v), t('after the queue'));
-    } else if (fin) {
-      set('_cs', (v) => (sub.textContent = v), t('PERFECT · +2M'));
-    } else if (can) {
-      set('_cs', (v) => (sub.textContent = v), t('≈{n} dmg', { n: c.cashOutPreview() }));
-    } else {
-      set('_cs', (v) => (sub.textContent = v), c.phase === 'ACTIVE' ? t('needs 2+ cards') : t('during a combo'));
-    }
+    this.cashBtn.disabled = !c.finishable('normal', P) || !!this.resumeStage;
 
   }
 
@@ -986,7 +1081,8 @@ export class BattleScreen {
       }
     }
     if (this.execChip && x) {
-      const f = x.endAt > x.start ? Math.min(1, (c.t - x.start) / (x.endAt - x.start)) : 1;
+      const visual = c.t - x.start + x.show.duration - (x.endAt - x.start) - x.windup - x.tail;
+      const f = x.show.duration > 0 ? Math.min(1, Math.max(0, visual / x.show.duration)) : 1;
       const bar = this.execChip.querySelector('.qp');
       if (bar) bar.style.width = `${(f * 100).toFixed(0)}%`;
     }
@@ -1022,7 +1118,7 @@ export class BattleScreen {
         const state = { READY: t('Ready'), ACTIVE: t('Active'), ACTING: t('Acting'), COMMITTED: t('Committed'), RECOVERING: t('Recovering') }[st];
         b.title = item ? (pickBlocked ? `${ownerName(id)} · ${state}` : t('{hero} uses the kit', { hero: ownerName(id) }))
           : picking ? t('Brace {hero}', { hero: ownerName(id) })
-          : P.open ? (id === P.hero ? t('{hero} · {s} · attacking', { hero: ownerName(id), s: state }) : rel && rel.ok ? (late ? t('Relay to {hero} (key {k}) · little Flow left: FINISH or CASH OUT is safer', { hero: ownerName(id), k: this.app.keyLabel(`hero${id}`) }) : t('Relay to {hero} (key {k})', { hero: ownerName(id), k: this.app.keyLabel(`hero${id}`) })) : `${ownerName(id)} · ${rel ? msg(rel.text) : state}`)
+          : P.open ? (id === P.hero ? t('{hero} · {s} · attacking', { hero: ownerName(id), s: state }) : rel && rel.ok ? (late ? t('Relay to {hero} (key {k}) · little Flow left', { hero: ownerName(id), k: this.app.keyLabel(`hero${id}`) }) : t('Relay to {hero} (key {k})', { hero: ownerName(id), k: this.app.keyLabel(`hero${id}`) })) : `${ownerName(id)} · ${rel ? msg(rel.text) : state}`)
             : t('{hero} · {s} · starts the next combo (key {k})', { hero: ownerName(id), s: state, k: this.app.keyLabel(`hero${id}`) });
       }
       const bar = b.querySelector('.hb-bar');
@@ -1050,8 +1146,6 @@ export class BattleScreen {
           setTimeout(() => old.remove(), 360);
           delete this.causes[s.uid];
         }
-        s.store?.remove();
-        s.store = null;
         s.uid = uid;
         s.el = null;
         if (uid) {
@@ -1060,6 +1154,7 @@ export class BattleScreen {
           if (this.app.desktop) {
             el.setAttribute('role', 'button');
             el.tabIndex = 0;
+            el.title = t('Right-click to Churn · middle-click or {key} for Reserve', { key: this.app.keyLabel(`store${i + 1}`) });
             el.addEventListener('keydown', (event) => {
               if (event.target !== el || event.repeat || this.app.modalOpen()) return;
               if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.doPlay(uid); }
@@ -1068,13 +1163,7 @@ export class BattleScreen {
           el.classList.add('enter');
           setTimeout(() => el.classList.remove('enter'), 320);
           s.box.append(el);
-          if (this.app.desktop) {
-            s.store = btn('↑', () => this.doStash(uid), 'hand-store', {
-              'aria-label': t('Store {card} in Reserve', { card: cardName(inst.id) }),
-            });
-            s.store.title = `${t('RESERVE')} · ${this.app.keyLabel(`store${i + 1}`)}`;
-            s.box.append(s.store);
-          }
+
           s.el = el;
           s.rankEl = el.querySelector('.rank');
           s.varEl = el.querySelector('.var');

@@ -1,5 +1,13 @@
 # SIGNAL//BREAK development previews
 
+## Combat rhythm 0.2.22
+
+- Otherturn Games animates in and out before a dedicated Press Start screen. The menu continues the title music from the same point. Returning from a run goes straight to the menu.
+- Ordinary battles open with protected preparation. Longer hero choreography and combo aftermath create time to read replacements, queue actions and plan. Standard melee stays grounded, and enemy wind-up leads into the actual mechanical impact.
+- The game settles Cash Out, Perfect and single-basic endings automatically. Flow expiry pays the normal reward. Long Fuse can restore up to 1.5 seconds of Flow once per combo. Space remains available as an early ending.
+- Right-click Churns and middle-click stores in Reserve. Touch gestures and custom keyboard bindings remain available.
+- Continue into a fight restores the opening checkpoint, then waits for readiness and a three-second countdown. Advanced tutorial guidance stays inline while the fight runs.
+
 ## Creative touches 0.2.21
 
 - The game opens on Otherturn Games, then moves to an animated SIGNAL//BREAK title. Enter with a key, click or tap. The menu continues the title track from the same point.

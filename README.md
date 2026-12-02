@@ -1,6 +1,6 @@
 # SIGNAL//BREAK
 
-A single-player, real-time, party-based roguelite deckbuilding JRPG. The 0.2.21 PC beta candidate is played in landscape. See the [0.2.21 creative touches report](docs/creative-touches.md), [release notes](docs/RELEASE_NOTES.md), the [0.2.20 combat report](docs/pc-beta-combat/REPORT.md) and the [Windows beta guide](docs/pc-publication/BETA.en.md).
+A single-player, real-time, party-based roguelite deckbuilding JRPG. The 0.2.22 PC beta candidate is played in landscape. See the [combat rhythm report](docs/COMBAT_RHYTHM.md), the [0.2.21 creative touches report](docs/creative-touches.md), [release notes](docs/RELEASE_NOTES.md), the [0.2.20 combat report](docs/pc-beta-combat/REPORT.md) and the [Windows beta guide](docs/pc-publication/BETA.en.md).
 
 Granraku, a cynical trash-game hunter, enters a malfunctioning experimental card RPG and discovers that its "deprecated" **Relay** combat system is brilliant. Three heroes share one deck and one six-card hand. Combos of neutral basic attacks climbing into a hero's artes resolve in real time while enemies keep acting on their ATB bars.
 
@@ -47,21 +47,23 @@ The home-screen app keeps its own saves, separate from Safari's. On a phone held
 
 ### Controls
 
-| Action | Touch | Keyboard |
-| --- | --- | --- |
-| Play a card | Tap | `1`–`6` |
-| Churn (cycle) a card | Swipe down | `Shift` + `1`–`6` |
-| Stash to Reserve | Swipe up | `Alt` + `1`–`6` |
-| Play from Reserve | Tap the Reserve card | `7` / `8` |
-| Card details | Hold | — |
-| Finish / Cash Out | FINISH or CASH OUT button | `Space` |
-| Spend Momentum | +FLOW / +GUARD | `F` / `G` |
-| Target an enemy | Tap the enemy | `T` cycles |
-| Pause (freezes all combat time) | ❚❚ | `Esc` / `P` |
+| Action | Mouse | Touch | Default keyboard |
+| --- | --- | --- | --- |
+| Play a card | Left-click | Tap | `1`–`6` |
+| Churn a hand card | Right-click | Swipe down | `Shift` + `1`–`6` |
+| Stash to Reserve | Middle-click | Swipe up | `Alt` + `1`–`6` |
+| Play from Reserve | Left-click the stored card | Tap the stored card | `7`, `8`, `9`, `0` |
+| End a combo early (optional) | — | **End combo** | `Space` |
+| Inspect an enemy | Right-click the enemy | Hold the enemy | `I` |
+| Spend Momentum | +FLOW / +GUARD | +FLOW / +GUARD | `F` / `G` |
+| Target an enemy | Left-click the enemy | Tap the enemy | `T` cycles |
+| Pause | ❚❚ | ❚❚ | `Esc` / `P` |
+
+Review card details in the Deck or reward screens. Use **Settings → Keyboard controls** to check or change bindings.
 
 ## Core rules (roadmap Phases 4–8: card categories, the command queue, Recovery, Relay, progressive lessons, EX Combos, techniques)
 
-- **Learning:** the first battles teach the system with short lessons (one idea each) that appear when a mechanic becomes relevant — the first attack, ranks, artes, the queue, a Relay when another hero can usefully take over, Recovery, support, Churn, Reserve, interference — and pause the battle while open. "Skip all tips" turns them off; Settings → Replay tutorial hints shows them again; How to Play lists them all. Hold an enemy to read its next move with the damage each hero would take after Defense.
+- **Learning:** introductory lessons teach the first actions in protected moments. Later contextual hints stay out of combat controls and disappear when their situation changes. Settings → Replay tutorial hints shows them again. How to Play lists all lessons.
 
 - **Hand:** six persistent slots, shared by Hessa (Vanguard), Corvin (Channeler) and Pin (Striker). Only the card you play, Churn or stash is replaced, from the top of the draw pile; **NEXT CARD** beside the hand shows that top card (it is never drawn just by being shown). When the draw pile is empty the discard pile is shuffled in. Card instances keep their identity across every zone (draw, hand, Reserve, queue, discard, exhaust).
 - **Cards:** **basic attacks** (Weak 1, Medium 2, Strong 3) belong to no one and are performed by the attacking hero; **artes** (ranks 4–6) belong to one hero, cost Momentum (2/3/4) and need a basic attack earlier in that hero's part of the combo; **support** cards (no rank) heal, guard or help, cost 0–2 Momentum and can be played any time — even during another hero's combo — at the cost of the performer's action. Choose who starts a combo with the buttons above the hand, by tapping a hero, or with Q/W/E; a ★ on a button means that hero has an arte in hand.
@@ -71,16 +73,16 @@ The home-screen app keeps its own saves, separate from Safari's. On a phone held
 - **Relay:** during a combo, tap another Ready hero (marked ⇄) to queue a Relay. When it executes, the attacking hero recovers and the new one continues the same combo from rank 0 (a basic attack first); the combo's cards, damage, Steps and Crosses carry on. +1 Momentum, the new hero's first attack +10% per Relay so far, and the decision window holds 1.2s. Each hero joins a combo once (three heroes, two Relays at most). Playing another hero's card never creates a Relay.
 - **Techniques:** four support cards (Rethread, Prism Cut, Downshift, Cache Hook) a free ally performs inside your combo after at least one card: they lower the combo's rank, so the attacking hero can follow with another arte; Prism Cut also turns the suit to EX so the next A or B card Crosses, Downshift adds Flow, Cache Hook is stronger from the Reserve. They never change cards already played and are cancelled if the combo ends first.
 - **Sequence:** within a combo every attack needs a higher rank; skipping ranks is legal and suits never block a card. Exactly +1 rank is a **Step**; a different suit from the last card is a **Cross** (+1 Momentum); one card can be both. **EX** differs from A and B.
-- **Flow:** the first attack starts a 5s decision window. It holds while any command executes, for 1.2s after the first card, after each Relay and after the incoming hero's first card, and while paused, so it only counts down while you are choosing. Each valid card refunds 1.0s when it lands, up to 5s per combo. Momentum can buy +1.5s. A combo lasts at most 14s of counted time. If Flow expires after a basic attack the combo is **Dropped** (−2 Momentum); after an arte it counts as a Perfect. Wrong cards cost a **Stumble** (−0.4s, −1 Momentum; three end the combo).
-- **Pacing:** enemy ATB runs at 70% speed in Act I, 82% in Act II and 90% in Act III, including while your commands execute and your heroes recover. Two enemy actions are always at least 1.2s apart. After each combo comes a breather (0.8–1.2s) in which enemies wait while the hand refills. Optional **Tactical timing** (Settings): while a combo is open and nothing is executing or queued, enemies fill their bars at 25% speed.
+- **Flow:** an attack opens a decision window. It holds during scheduled commands, reading grace and presentation-only pauses. Played cards and spending Momentum can extend Flow within its existing cap. An expired window awards the normal ending from executed cards.
+- **Pacing:** opening preparation starts before ATB. The first valid card starts gameplay. Added choreography and the 2.4-second multi-card aftermath freeze gameplay clocks. A ready hero can start early. An unfinished fight resumes from its opening checkpoint, with Ready to fight and a protected three-second countdown.
 - **Momentum:** Weak and Medium basic attacks +1, Strong +2, Cross +1, Relay +1, Perfect +2, gained when the command resolves. A committed card reserves its cost (legality uses the unreserved amount, never gains still on their way), spends it when it starts executing, and a cancelled one releases it and gains nothing. Cap 10 (+ relics/mutations).
-- **Endings:** an arte at the end makes the combo a **Perfect** (+2 Momentum, +1 Churn charge, Finisher cut-in at 5+ cards or a rank-6 arte): after an arte the button reads **FINISH**; the combo ends by itself only when no higher arte is playable and every hero has already joined it. **Cash Out** ends a combo of 2+ cards whose last card is a basic attack, for a payout scaled by length and highest rank (+25% with 2.5s+ Flow left). Both are queued behind waiting commands and judged on what has executed.
+- **Endings:** the game ends an exhausted combo or one whose Flow expires. A single basic simply ends. Two or more attacks ending on a basic earn **Cash Out**, and an Arte ending earns **Perfect**. The optional shortcut requests the same ending after committed actions finish.
 - **Echo:** Echoes repeat earlier cards' damage, Guard, healing and statuses at reduced power. They never repeat Flow, Momentum, rank or suit changes, Relays or other Echoes. Relay Echoes (Echo Splice, Relay Resonance, Mirror Wire, Hand Off) repeat the outgoing hero's last attack.
-- **Churn:** charges (3, refilling over time) replace a hand card. Churning costs 0.3s of Flow mid-combo, or advances enemy ATB by 5% before a combo starts. The most recently prepared replacement marks its card edge. Play that marked attack in your next chain for 1 Momentum. The mark clears on use, storage, discard or chain end.
+- **Churn:** spend a charge to replace a hand card. Charges refill in gameplay time. Locked cards can be Churned, and emergency Churn or free Glitch removal follow their existing rules. The latest prepared replacement can grant 1 Momentum when played.
 - **Targets:** attacks hit the enemy in gold brackets (TARGET) at the moment they execute; tap an enemy or the ⌖ chip above the hand to switch. When the target falls, the next enemy is picked and labeled NEW TARGET, including for attacks still waiting in the queue. A red ring under a hero, with ▼ and the damage by their name, marks who an enemy is about to hit.
 - **Party HP, Defense, Cover:** the three heroes share one HP pool (130 at the start of a run; it carries over between battles). The battle is lost when it reaches 0; no hero is ever knocked out. Each hero has a Defense percentage applied to hits aimed at them before the shared Guard: Hessa 30%, Pin 15%, Corvin 0% (minimum 1 damage per hit). An attack on every hero applies each hero's Defense to their share and Guard once to the total. When Hessa resolves one of her Guard cards (their text ends with "Cover."), she covers the party for 4s: single-target hits aimed at Corvin or Pin land on her and use her Defense. The red-ring number already includes Defense and moves to Hessa under Cover.
-- **Reserve:** 2 slots. Stashed cards can be played whenever they are legal, with the same costs as hand cards. Stashing refills the hand slot at once. An enemy latch moves a stored card to the top of the draw pile or briefly seals empty Reserve.
-- **Enemy interference:** Locks (3s, with visible source and countdown), Scrambles, jammed slots, Churn snares, Reserve latches, Flow drain, Glitch cards and Citations. All of them are timed and expire on combat time; pausing freezes them.
+- **Reserve:** starts with two slots and can expand to four. Stashing refills the hand slot immediately. Stored cards are playable under ordinary legality and resource rules.
+- **Enemy interference:** temporary Lock, suit Scramble and Glitch cards. Inspect the enemy or affected card for the current effect.
 
 ## Content
 

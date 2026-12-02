@@ -460,7 +460,9 @@ test('enemy ATB fills while commands execute and while heroes recover, waits in 
   const tdecide = rate(t, 0.5);
   assert.ok(Math.abs(texec - exec) < 1e-6, 'Tactical does not slow enemies during execution');
   assert.ok(Math.abs(tdecide - decide * RULES.TACTICAL_ATB) < 1e-6, `deciding: ${tdecide} vs ${decide} × 0.25`);
-  assert.equal(n.finishOrCashOut().ok, false, 'one card: no Cash Out; let it drop');
+  assert.equal(n.cashOut().ok, false, 'one card cannot pay out');
+  assert.equal(n.finishOrCashOut().ok, true, 'optional early ending also settles one card');
+  assert.equal(n.history.at(-1).type, 'single');
   for (let i = 0; i < 600 && n.phase !== 'RECOVER'; i++) n.update(1 / 60);
   assert.equal(n.phase, 'RECOVER');
   assert.equal(rate(n, 0.5), 0, 'breather: enemies wait');

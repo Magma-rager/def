@@ -28,7 +28,6 @@ const RELIC_ICON = {
 
 // Deck order: basic attacks, artes (by hero), support, Glitch; then rank.
 const CAT_ORDER = { basic: 0, arte: 1, support: 2, junk: 3 };
-const INTRO_KEY = 'signalbreak.intro.v1';
 function sortDeck(run) {
   return run.d.deck.slice().sort((a, b) => CAT_ORDER[CARDS[a.id].category] - CAT_ORDER[CARDS[b.id].category]
     || String(CARDS[a.id].owner || '').localeCompare(String(CARDS[b.id].owner || '')) || run.effRank(a) - run.effRank(b));
@@ -94,6 +93,9 @@ class App {
     window.addEventListener('click', unlock, { capture: true });
     window.addEventListener('keydown', unlock, { capture: true });
     window.addEventListener('resize', () => this.onResize());
+    window.addEventListener('blur', () => {
+      if (this.battle?.resumeStage === 'countdown' && !this.paused) this.pause();
+    });
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.battle && !this.paused) this.pause(); });
     this.last = performance.now();
     requestAnimationFrame((t) => this.loop(t));
@@ -368,24 +370,12 @@ class App {
   toTitle() {
     this.closeAllModals();
     this.run = null;
-    this.finishIntro();
     this.show(S.titleScreen);
-  }
-
-  finishIntro() {
-    this.titlePrompt = false;
-    try { sessionStorage.setItem(INTRO_KEY, 'complete'); } catch { /* the in-memory state still works */ }
   }
 
   start() {
     this.preloadFonts();
-    let introComplete = false;
-    try { introComplete = sessionStorage.getItem(INTRO_KEY) === 'complete'; } catch { /* show the cold launch */ }
-    if (introComplete) this.show(S.titleScreen);
-    else this.show(S.startupBrand, () => {
-      this.titlePrompt = true;
-      this.show(S.titleScreen);
-    });
+    this.show(S.startupBrand, () => this.show(S.pressStartScreen));
     this.desktop?.onCloseRequested(() => this.requestDesktopQuit());
   }
 
@@ -439,6 +429,7 @@ class App {
     if (!run) { this.toast(t('Save data could not be loaded.')); this.show(S.titleScreen); return; }
     this.run = run;
     if (run.d.pending?.type !== 'gameover') this.save();
+    if (run.d.pending?.type === 'battle') { this.startBattle(true); return; }
     this.route();
   }
 
@@ -528,7 +519,7 @@ class App {
     return base;
   }
 
-  startBattle() {
+  startBattle(restoring = false) {
     const setup = this.run.battleSetup();
     setup.assist = !!this.settings.relaxed;
     setup.tactical = !!this.settings.tactical; // optional Tactical timing (off unless chosen)
@@ -536,7 +527,7 @@ class App {
     if (setup.tactical) this.run.d.flags.tacticalUsed = true;
     this.save();
     this.show(() => {});
-    const screen = new BattleScreen(this, setup, (outcome, combat) => this.onBattleEnd(outcome, combat, setup));
+    const screen = new BattleScreen(this, setup, (outcome, combat) => this.onBattleEnd(outcome, combat, setup), restoring);
     this.battle = screen;
     screen.mount(this.layers.screen);
     document.documentElement.classList.toggle('in-battle', true);
@@ -588,7 +579,7 @@ class App {
     this.pauseOpen = true;
     const close = this.modal(h('div', { class: 'panel pause-panel' },
       h('h2', {}, t('Paused')),
-      h('p', { class: 'dim' }, this.battle ? t('Combat time is frozen: Flow, ATB, locks and statuses are all stopped.') : t('Run saved.')),
+      h('p', { class: 'dim' }, this.battle ? t('Paused. Saving and quitting restarts this encounter from its opening checkpoint.') : t('Run saved.')),
       h('div', { class: 'pause-btns' },
         btn(t('Resume'), () => { close(); }, 'primary big'),
         this.battle ? btn(t('Restart encounter'), () => this.confirm(t('Restart this encounter?'), t('The fight restarts from the beginning with the same enemies. Your deck and HP are as they were when it began.'), t('Restart'), () => { this.closeAllModals(); this.startBattle(); }), '') : null,
@@ -822,9 +813,10 @@ class App {
       sec('sequence', 'Basic attacks, Artes, items', '<b>Standard attacks ◇</b> deal damage. <b>Specialized attacks ✦</b> add a tactical effect. Any hero can use either. Start at rank 1, 2 or 3 and play higher ranks. <b>Artes ★</b> belong to one hero and cost Momentum. They need at least one basic attack in that hero’s part of the combo. <b>Repair Kit ▣</b> heals shared HP. Tap the kit, then choose any Ready hero. Items and support can act during someone else’s combo. The performer recovers for 2s.'),
       sec('queue', 'The queue and Recovery', 'Tapping a card <b>commits</b> it: it plays out over a moment (its effect lands mid-animation) and you can keep tapping cards meanwhile — up to three wait in order beside the combo (dashed chips), each leaving a placeholder in its hand slot. <b>Tap a waiting card</b> (chip or placeholder) to take it back; its Momentum is returned. A card that has started cannot be taken back. Momentum is spent when a card starts and gained when it lands, so an arte needs Momentum you already have. Each hero has a state on their button: Ready, Active (attacking), Acting, Committed (waiting to act) or <b>Recovering</b> — after their part of a combo (1.5s + 0.3s per card) or a support action (2s), shown by a bar. Enemies keep acting while heroes recover.'),
       sec('ranks', 'Ranks & suits', 'Within a combo every attack needs a <b>higher rank</b> than the last; skipping ranks is fine (Weak 1 → Strong 3 → arte 5). Suits never block a card. Exactly +1 rank is a <b>Step</b>; a different suit from the last card is a <b>Cross</b> (+1 Momentum); one card can be both. <b>EX</b> differs from A and B. For a bigger hit, Weak → Medium → Strong → Arte can activate <b>Straight Circuit</b>.'),
-      sec('flow', 'Flow', "The first attack starts Flow. It holds while commands execute and briefly after the opener and each Relay. Valid attacks refund time, within the combo cap. If time runs out after an Arte, the combo still ends as a Perfect. After a basic attack, you forfeit the payout if a legal continuation remained. Dimmed cards explain why they cannot be played. Tactical timing in Settings slows enemies while you choose."),
+      sec('flow', 'Flow', "Prepare your opening hand before playing a card to start combat. Flow begins with an attack. While commands play out, Flow holds. Added choreography and aftermath freeze ATB, Recovery, statuses and regeneration. When Flow expires, the combo earns its normal ending. Tactical timing still slows enemies while you choose."),
+      sec('checkpoint', 'Encounter checkpoints', 'An unfinished encounter restarts from its opening checkpoint. Choose Ready to fight from the restored battlefield, then combat starts after the three-second countdown.'),
       sec('relay', 'Relay & Echo', 'During a combo, <b>tap another Ready hero</b> to queue a <b>Relay</b> (heroes who can take it show ⇄). When it runs, the attacking hero recovers and the new hero continues the <b>same combo</b>: ranks start again (open with a basic attack), everything else carries on — cards, damage, Steps, Crosses. A Relay gives +1 Momentum and the new hero\'s first attack +10% per Relay so far. Each hero joins a combo once, so a combo has at most three parts. Echo effects repeat earlier cards\' damage, Guard, healing and statuses at reduced power (never Flow, Momentum, rank changes, Relays or other Echoes). For <b>Tandem Signal</b>, Relay after an Arte and land the incoming hero’s first Arte in the same suit. Any basic can open their part.'),
-      sec('momentum', 'Momentum, Guard, Finish, Cash Out', "Basic attacks, Crosses and Perfects generate Momentum. Spend it on Artes, support, +Flow or +Guard. After an Arte, FINISH gives +2 Momentum and a Churn charge. After 2+ attacks ending on a basic, CASH OUT deals payout damage. You can finish voluntarily. When no legal attack, useful rewind or Relay with a basic opener remains, the combo ends automatically. A lone basic ends without a payout."),
+      sec('momentum', 'Momentum, Guard, Finish, Cash Out', "Basic attacks, Crosses and Perfects generate Momentum. Spend it on Artes, support, +Flow or +Guard. A combo ending on an Arte earns a Perfect. At least two attacks ending on a basic earn Cash Out. A lone basic ends without a payout. The combo ends when Flow expires or no legal continuation remains. Your End combo shortcut closes it early with the same rewards."),
       sec('churn', 'Churn & Reserve', "Swipe a card down to Churn it for a charge, even if it is Locked. Charges refill over time. Glitches and hands with nothing playable can Churn for free. A prepared replacement attack can earn +1 Momentum. Swipe up to put a card in Reserve. Play stored cards whenever they are legal."),
       sec('interference', 'Interference', "Lock temporarily stops you from playing a card. You can still Churn it. Scramble changes suits for a few seconds. Churn Glitches for free to remove them from the battle."),
       h('div', { class: 'htp-sec htp-tips' }, h('h3', {}, t('All tutorial tips')),
@@ -841,8 +833,8 @@ class App {
   inputInstructions(key, text) {
     if (!this.desktop) return text;
     if (key === 'target') return t('Click an enemy or the target button to switch. Right-click an enemy to inspect its intent and forecast damage. Red hero markers indicate incoming hits.');
-    if (key === 'churn') return t('Right-click a hand card to Churn it, including Locked cards. Charges refill over time. If nothing is playable, Churn is free. The prepared replacement can earn +1 Momentum. Use ↑ to put a card in Reserve.');
-    if (key === 'reserve') return t('Use ↑ on a hand card to store it. Click a stored card or use {keys}. Capacity starts at two slots and can grow to four.', { keys: [1,2,3,4].map((i) => this.keyLabel(`reserve${i}`)).join(' / ') });
+    if (key === 'churn') return t('Right-click a hand card to Churn it, even when Locked. Middle-click to move it to Reserve. Charges refill during active combat. If nothing is playable, emergency Churn is free.');
+    if (key === 'reserve') return t('Middle-click a hand card or use its Store shortcut. Click a stored card or use {keys} to play it. Reserve holds two to four cards.', { keys: [1,2,3,4].map((i) => this.keyLabel(`reserve${i}`)).join(' / ') });
     if (key === 'glitch') return t('Right-click an unplayable Glitch card to delete it for free.');
     return text.replace(/\bTapping\b/g, 'Clicking').replace(/\b(Tap|tap)\b/g, (_, word) => word === 'Tap' ? 'Click' : 'click')
       .replace(/\bHold an enemy\b/gu, 'Right-click an enemy').replace(/Коснитесь|коснитесь/gu, (word) => word[0] === 'К' ? 'Нажмите' : 'нажмите');

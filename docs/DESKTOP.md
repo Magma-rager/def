@@ -1,14 +1,14 @@
 # SIGNAL//BREAK for Windows
 
 The Windows x64 build uses the existing game engine, Canvas art, synthesized Web Audio
-and bundled fonts. Version 0.2.21 is the unsigned Windows candidate.
+and bundled fonts. Version 0.2.22 is the unsigned Windows candidate.
 
 ## Play and move a save
 
-1. Open the **Windows desktop** run on the [development branch Actions page](https://github.com/Magma-rager/def/actions/workflows/windows-desktop.yml?query=branch%3Aclaude%2Fadoring-newton-e9l4sf). Download the `SignalBreak-Windows-x64` artifact and extract the included `SignalBreak-0.2.21-Windows-x64.zip` in full. Run `SignalBreak.exe` from the extracted folder, keeping its sibling files in place. GitHub requires a signed-in account for Actions downloads. The package is unsigned.
+1. Open the **Windows desktop** run on the [development branch Actions page](https://github.com/Magma-rager/def/actions/workflows/windows-desktop.yml?query=branch%3Aclaude%2Fadoring-newton-e9l4sf). Download the `SignalBreak-Windows-x64` artifact and extract the included `SignalBreak-0.2.22-Windows-x64.zip` in full. Run `SignalBreak.exe` from the extracted folder, keeping its sibling files in place. GitHub requires a signed-in account for Actions downloads. The package is unsigned.
 2. To move browser progress, open **Settings → Export save** in the exact browser profile and game address where the records are stored. Use the updated browser build, whose settings contain the export button.
 3. In the desktop game, open **Settings → Import save**, choose the JSON file and confirm **Replace save**. The file carries the active run checkpoint, Museum records, and game settings. Import replaces the destination profile as a unit. Export the destination first to make a backup. Use the same controls to move a profile back to the browser.
-4. Use **Quit to Desktop** in the title or pause menu, or the window close button. Cancel returns to play. Save & quit keeps the current run checkpoint. Continue restarts an unfinished battle at its saved encounter start, like the browser game.
+4. Use **Quit to Desktop** in the title or pause menu, or the window close button. Cancel returns to play. Save & quit keeps the current run checkpoint. Continue restarts an unfinished battle at its saved encounter start, like the browser game. The restored battlefield waits for Ready to fight, then counts down from three.
 
 The executable and its files can move together. The desktop profile stays in
 `%APPDATA%\SignalBreak` for the Windows account. Browser profiles, the installed PWA and
@@ -51,7 +51,7 @@ npm test
 npm --prefix desktop run package -- win32 x64
 ```
 
-Output is `desktop/out/SignalBreak-0.2.21-Windows-x64.zip` with a SHA-256 sidecar. The
+Output is `desktop/out/SignalBreak-0.2.22-Windows-x64.zip` with a SHA-256 sidecar. The
 README, Electron notices, bundled game and build provenance are inside the archive. The
 executable carries the `SIGNAL//BREAK` product and version metadata and an icon derived
 from the existing app art. The workflow builds twice with the same inputs, compares the
@@ -67,7 +67,7 @@ and native reads and writes run normally.
 ```powershell
 npm run build
 node desktop/node_modules/playwright/cli.js install chromium
-Expand-Archive desktop/out/SignalBreak-0.2.21-Windows-x64.zip desktop/out/extracted
+Expand-Archive desktop/out/SignalBreak-0.2.22-Windows-x64.zip desktop/out/extracted
 $env:SB_ELECTRON = (Resolve-Path 'desktop/out/extracted/SignalBreak/SignalBreak.exe').Path
 node desktop/smoke.mjs "$env:SB_ELECTRON" desktop/out/smoke
 $env:SB_CAMPAIGN_OFFLINE = '1'
@@ -90,4 +90,4 @@ working X11 session. This target is for development verification.
 
 ## PC configuration
 
-Right-click a hand card to Churn, or use its ↑ button to move it to Reserve. Right-click enemies for their forecast. Card details remain in the Deck and reward screens. Use Settings to configure keyboard shortcuts, display mode, resolution and scale. The desktop game pauses on focus loss and restores to a paused state. The [Windows beta guide](pc-publication/BETA.en.md) covers these controls and save recovery. The [private release instructions](pc-publication/RELEASE.md) cover build verification and rollback.
+Right-click a hand card to Churn, and middle-click it to put it in Reserve. Alt plus the hand slot is the default keyboard alternative. Right-click enemies for their forecast. Card details remain in the Deck and reward screens. Use Settings to configure keyboard shortcuts, display mode, resolution and scale. The desktop game pauses on focus loss and restores to a paused state. The [Windows beta guide](pc-publication/BETA.en.md) covers these controls and save recovery. The [private release instructions](pc-publication/RELEASE.md) cover build verification and rollback.

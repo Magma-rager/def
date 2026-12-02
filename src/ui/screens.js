@@ -50,55 +50,103 @@ function studioCredit(variant) {
 }
 
 export function startupBrand(app, root, onDone) {
-  const skip = btn(t('Skip intro'), () => { cue(); advance(); }, 'startup-skip');
-  const plate = h('div', { class: 'startup-brand screen' },
+  const skip = btn(t('Skip intro'), advance, 'startup-skip');
+  const plate = h('div', { class: 'startup-brand screen', 'data-phase': 'entrance' },
     h('div', { class: 'startup-plate' }, studioCredit('full')), skip);
-  let sounded = false;
+  let live = true;
+  let bus;
+  const reduced = document.documentElement.classList.contains('reduced-motion');
   const cue = () => {
-    if (sounded) return;
+    if (!live || bus) return;
     app.audio.unlock();
     if (!app.audio.ctx) return;
-    sounded = true;
-    app.audio.sfx('studio');
+    bus = app.audio.ctx.createGain();
+    bus.connect(app.audio.sfxBus);
+    app.audio.sfx('studio', { bus });
   };
   const key = (event) => {
-    if (event.key !== 'Escape' || event.defaultPrevented || app.modalOpen()) return;
+    if (event.key !== 'Escape' || event.repeat || event.defaultPrevented || app.modalOpen()) return;
     event.preventDefault();
-    cue();
+    event.stopImmediatePropagation();
     advance();
   };
   const frame = app.desktop ? requestAnimationFrame(cue) : 0;
-  const timer = setTimeout(advance, document.documentElement.classList.contains('reduced-motion') ? 500 : 1450);
+  const hold = reduced ? 0 : setTimeout(() => { plate.dataset.phase = 'hold'; }, 800);
+  const exit = reduced ? 0 : setTimeout(() => {
+    plate.dataset.phase = 'exit';
+    if (bus) app.audio.sfx('studioExit', { bus });
+  }, 2400);
+  const timer = setTimeout(advance, reduced ? 650 : 3200);
   clear(root).append(plate);
   plate.addEventListener('pointerdown', cue, { once: true });
-  window.addEventListener('keydown', key);
+  window.addEventListener('keydown', key, true);
   skip.focus({ preventScroll: true });
-  function advance() { onDone(); }
+  function advance() {
+    if (!live) return;
+    live = false;
+    onDone();
+  }
   return () => {
+    live = false;
     cancelAnimationFrame(frame);
-    clearTimeout(timer);
-    window.removeEventListener('keydown', key);
+    for (const id of [hold, exit, timer]) clearTimeout(id);
+    bus?.disconnect();
+    window.removeEventListener('keydown', key, true);
   };
 }
 
-export function titleScreen(app, root) {
+function titleFrame(app, root, extraClass, ...content) {
   const canvas = h('canvas', { class: 'scene-canvas' });
+  const langs = h('div', { class: 'lang-switch', role: 'group', 'aria-label': t('Language') }, ...LANGS.map((l) => {
+    const b = h('button', { class: `lang-opt ${lang() === l.id ? 'on' : ''}`, type: 'button', lang: l.id, 'aria-pressed': String(lang() === l.id) }, l.name);
+    b.addEventListener('click', () => app.setLanguage(l.id));
+    return b;
+  }));
+  const el = h('div', { class: `title screen ${extraClass}` }, canvas, langs,
+    h('div', { class: 'title-inner' }, wordmark(),
+      h('div', { class: 'tagline' }, t('A real-time party deckbuilder')), ...content));
+  clear(root).append(el);
+  const scene = liveScene(canvas, { act: 1, party: true, enemy: null, dim: 0.25, left: true });
+  app.audio.music('title');
+  return { el, stop: () => scene.stop() };
+}
+
+export function pressStartScreen(app, root) {
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const prompt = btn(t('Press Start'), enter, 'title-entry primary');
+  const scene = titleFrame(app, root, 'title-attract press-start', prompt,
+    h('p', { class: 'start-controls' }, touch ? t('Tap to continue') : t('Press any key or click Start')));
+  let leaving = false;
+  function enter() {
+    if (leaving || app.modalOpen()) return;
+    leaving = true;
+    app.show(titleScreen);
+    app.layers.screen.querySelector('.title-menu button')?.focus({ preventScroll: true });
+  }
+  const key = (event) => {
+    if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+      ['Escape', 'Tab', 'Shift', 'Alt', 'Meta', 'Control'].includes(event.key) || app.modalOpen()) return;
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.closest?.('button') && event.target !== prompt) return;
+    event.preventDefault();
+    enter();
+  };
+  window.addEventListener('keydown', key);
+  prompt.focus({ preventScroll: true });
+  return () => { window.removeEventListener('keydown', key); scene.stop(); };
+}
+
+export function titleScreen(app, root) {
   const has = app.hasSave();
   const menu = h('div', { class: 'title-menu' });
-  const prompt = btn(matchMedia('(pointer: coarse)').matches ? t('Tap to continue') : t('Press any key'), enter, 'title-entry primary');
-  if (has) menu.append(btn(t('Continue'), () => app.continueRun(), 'primary big'));
+  if (has) menu.append(btn(t('Continue'), () => app.continueRun(), 'primary big', {
+    title: t('An unfinished encounter restarts from its opening checkpoint.'),
+  }));
   menu.append(btn(t('New Run'), () => app.newRunFlow(), has ? 'big' : 'primary big'));
   menu.append(btn(t('Museum'), () => app.openMuseum(), ''));
   menu.append(btn(t('How to Play'), () => app.howToPlay(), ''));
   menu.append(btn(t('Settings'), () => app.openSettings(), ''));
   if (app.desktop) menu.append(btn(t('Quit to Desktop'), () => app.requestDesktopQuit(), ''));
   const m = app.meta;
-  // Language switch, always visible on the title screen.
-  const langs = h('div', { class: 'lang-switch', role: 'group', 'aria-label': t('Language') }, ...LANGS.map((l) => {
-    const b = h('button', { class: `lang-opt ${lang() === l.id ? 'on' : ''}`, type: 'button', lang: l.id, 'aria-pressed': String(lang() === l.id) }, l.name);
-    b.addEventListener('click', () => app.setLanguage(l.id));
-    return b;
-  }));
   const foot = h('div', { class: 'title-meta' },
     h('div', { class: 'title-foot' }, t('Runs {runs} · Wins {wins} · Best combo {n} {n|card|cards}', { runs: m.totalRuns, wins: m.wins, n: m.bestCombo })),
     h('div', { class: 'title-build' }, `v${VERSION} · `, !BUILD ? t('Development build') : BUILD.commit ? t('Build {date} · {commit}', BUILD) : t('Build {date}', BUILD)),
@@ -107,41 +155,7 @@ export function titleScreen(app, root) {
     h('div', { class: 'title-links' }, studioCredit('horizontal'),
       btn(t('About'), () => app.show(aboutScreen), 'title-link'),
       btn(t('Credits'), () => app.show(creditsScreen, () => app.toTitle()), 'title-link')));
-  const el = h('div', { class: 'title screen' }, canvas, langs,
-    h('div', { class: 'title-inner' },
-      wordmark(),
-      h('div', { class: 'tagline' }, t('A real-time party deckbuilder')),
-      prompt, menu, foot));
-  const update = () => {
-    prompt.hidden = !app.titlePrompt;
-    foot.hidden = menu.hidden = !!app.titlePrompt;
-    el.classList.toggle('title-attract', app.titlePrompt);
-  };
-  const key = (event) => {
-    if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
-      ['Tab', 'Shift', 'Alt', 'Meta', 'Control'].includes(event.key) || app.modalOpen()) return;
-    if ((event.key === 'Enter' || event.key === ' ') && event.target.closest?.('button') && event.target !== prompt) return;
-    event.preventDefault();
-    enter();
-  };
-  function enter() {
-    if (!app.titlePrompt) return;
-    app.finishIntro();
-    update();
-    window.removeEventListener('keydown', key);
-    el.classList.add('title-entered');
-    menu.firstElementChild.focus({ preventScroll: true });
-  }
-  update();
-  clear(root).append(el);
-  if (app.titlePrompt) {
-    el.addEventListener('click', (event) => { if (!event.target.closest('button')) enter(); });
-    window.addEventListener('keydown', key);
-    prompt.focus({ preventScroll: true });
-  }
-  const sc = liveScene(canvas, { act: 1, party: true, enemy: null, dim: 0.25, left: true });
-  app.audio.music('title');
-  return () => { window.removeEventListener('keydown', key); sc.stop(); };
+  return titleFrame(app, root, 'title-entered', menu, foot).stop;
 }
 
 export function newRunDialog(app, replace = false) {

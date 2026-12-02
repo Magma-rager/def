@@ -242,13 +242,15 @@ function buildMove(c, build, P, busy) {
 }
 
 export function decide(c, { profile = 'regular', rng = Math.random, relay = 'careful', ex = false, build = null } = {}) {
-  if (c.phase === 'END' || c.phase === 'RECOVER') return { type: 'wait' };
+  if (c.phase === 'END' || (c.phase === 'RECOVER' && !c.aftermath)) return { type: 'wait' };
   const tools = profile !== 'learner';
   const ahead = QUEUE_AHEAD[profile] !== undefined ? QUEUE_AHEAD[profile] : 1;
-  const busy = !!(c.executing || c.queue.length);
+  // Learners react when the visible hit and replacement have landed. They still keep no
+  // extra commands waiting, but can prepare the very next card during follow-through.
+  const busy = !!(c.queue.length || (c.executing && (tools || !c.executing.resolved)));
   const junk = c.hand.find((u) => u && cat(c, u) === 'junk' && !c.isLocked(u));
   if (junk && (c.churnJamUntil ?? 0) <= c.t) return { type: 'churn', uid: junk };
-  // a learner watches each command finish; the others keep up to `ahead` commands waiting
+  // The other profiles keep up to `ahead` commands waiting.
   if (busy && c.queue.length >= ahead) return { type: 'wait' };
   if (tools && danger(c) && c.guard < 6 && c.available() >= 3 && !c.combo && !((build === 'auto' ? deckBuild(c) : build) === 'momentum' && c.hp > c.maxHp * 0.5)) return { type: 'spend', what: 'guard' };
   const sup = usefulSupport(c, profile);
@@ -320,6 +322,7 @@ export function decide(c, { profile = 'regular', rng = Math.random, relay = 'car
     const to = relayTarget(c, profile, relay);
     if (to) return { type: 'select', hero: to };
     if (busy) return { type: 'wait' };
+    // At this point the policy has declined the remaining continuation, not a queued action.
     if (c.canFinish()) return { type: 'finish' };
     return { type: 'wait' };
   }
@@ -354,7 +357,7 @@ export function decide(c, { profile = 'regular', rng = Math.random, relay = 'car
     return { type: 'play', uid: basics[0] };
   }
   if (busy) return { type: 'wait' };
-  if (c.canCashOut()) return { type: 'finish' };
+  if ((!c.rhythm || P.cards >= 2) && c.canCashOut()) return { type: 'finish' };
   // stuck after one card: a support card draws a replacement that may continue the chain
   const cycle = c.flowLeft() > 1 ? cheapestSupport(c) : null;
   if (cycle) return { type: 'play', uid: cycle };

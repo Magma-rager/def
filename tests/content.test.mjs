@@ -119,13 +119,30 @@ test('relics — Flow: Stopwatch Gear, Brass Metronome, Long Fuse', () => {
   const tRef = (relics) => { const c = mk(['scrapline', 'rivet_jab'], [], { relics }); c.selectHero('V'); play(c, 'scrapline'); c.combo.deadline = c.t + 1; return c.naturalRefund(0); };
   assert.ok(Math.abs(tRef(['brass_metronome']) - tRef([]) * 1.33) < 0.02, `refunds a third larger: ${tRef(['brass_metronome'])} vs ${tRef([])}`);
   assert.ok(refund(['brass_metronome']) > refund([]), 'and so in a played chain');
-  // Long Fuse: Flow runs out → a 50% payout, no Momentum loss
-  const drop = (relics) => { const c = mk(['scrapline', 'rivet_jab'], [], { relics, momentum: 3 }); c.selectHero('V'); play(c, 'scrapline', 'rivet_jab'); const m = c.momentum, h0 = hp(c); c.combo.deadline = c.t; c.combo.graceUntil = 0; advance(c, 0.2); return { lost: m - c.momentum, dmg: h0 - hp(c), type: c.history.at(-1).type }; };
-  const fused = drop(['long_fuse']), plain = drop([]);
-  assert.equal(fused.lost, 0);
-  assert.ok(fused.dmg > 0);
-  assert.equal(plain.lost, 0);
-  assert.equal(plain.dmg, 0);
+  // Long Fuse extends a live decision once. Both builds receive the same eventual payout.
+  const cash = (relics) => {
+    const c = mk(['scrapline', 'rivet_jab', 'piston_strike'], [], { relics, momentum: 3 });
+    c.selectHero('V');
+    play(c, 'scrapline', 'rivet_jab');
+    c.combo.deadline = c.t;
+    c.combo.graceUntil = 0;
+    const h0 = hp(c);
+    advance(c, 0.2);
+    const extended = c.combo !== null;
+    if (extended) {
+      assert.ok(c.flowLeft() > 1.2 && c.flowLeft() < 1.5);
+      assert.equal(c.combo.fuseUsed, true);
+      advance(c, 1.6);
+    }
+    assert.equal(c.history.at(-1).type, 'cashout');
+    assert.equal(c.stats.flowExpirations, 1);
+    return { extended, damage: h0 - hp(c) };
+  };
+  const fused = cash(['long_fuse']), plain = cash([]);
+  assert.equal(fused.extended, true);
+  assert.equal(plain.extended, false);
+  assert.equal(fused.damage, plain.damage);
+  assert.ok(plain.damage > 0);
 });
 
 test('relics — Guard: Heat Shield, Counter Spring, Iron Filings, Quiet Coil, Scrap Heart, Tuning Fork, Patch Kit', () => {

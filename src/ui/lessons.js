@@ -72,12 +72,12 @@ export const LESSONS = [
     },
   },
   {
-    key: 'finish', intro: true, need: ['arte'], title: 'FINISH: A PERFECT',
-    body: 'A combo that ends on an arte can be closed with <b>FINISH</b>: a <b>PERFECT</b> gives +2 Momentum and a Churn charge. If you have no legal follow-up, it ends automatically. If Flow expires after an Arte, it still counts as a Perfect.',
+    key: 'finish', intro: true, need: ['arte'], title: 'ARTE ENDING: PERFECT',
+    body: 'A combo that ends on an Arte closes as a <b>Perfect</b> and gives +2 Momentum and a Churn charge. It closes when no follow-up remains or when Flow runs out.',
     when: (c) => {
       if (c.phase !== 'ACTIVE' || !c.combo) return null;
       const P = c.proj();
-      return P.last === 'arte' && P.lastCmd === 'card' && c.finishable('perfect', P) ? { ui: 'cash' } : null;
+      return P.last === 'arte' && P.lastCmd === 'card' && c.finishable('perfect', P) ? { ui: 'flow' } : null;
     },
   },
   {
@@ -101,17 +101,17 @@ export const LESSONS = [
   },
   {
     key: 'tactical', need: ['ranks'], title: 'TOO LITTLE TIME?',
-    body: 'That combo was <b>Dropped</b>. If choosing feels rushed, <b>Tactical timing</b> (Settings) slows enemies to a quarter while you pick your next card in a combo. It changes nothing else, and it is off unless you turn it on.',
+    body: 'If choosing feels rushed, <b>Tactical timing</b> (Settings) slows enemies to a quarter speed while you choose a follow-up. Flow expiration still awards the normal ending.',
     when: (c, x) => {
       if (x.tactical || c.combo || c.phase === 'END') return null;
       const last = c.history[c.history.length - 1];
-      return last && last.type === 'forced' ? { ui: 'flow' } : null;
+      return last && c.stats.flowExpirations > 0 ? { ui: 'flow' } : null;
     },
   },
   // ── Lesson 6: Recovery and support ──
   {
     key: 'recovery', intro: true, need: ['attack'], title: 'RECOVERY',
-    body: 'After their part of a combo a hero <b>recovers</b> for a moment — the bar on their button (1.5s + 0.3s per card; 2s after support). The others can act meanwhile; enemies do not wait.',
+    body: 'After their part of a combo a hero <b>recovers</b> for a moment — the bar on their button (1.5s + 0.3s per card; 2s after support). Ready allies can act during protected aftermath. After it ends, the combat clock runs again.',
     when: (c, x) => {
       if (c.phase === 'END') return null;
       if (!x.flags.busyTap && !c.history.length) return null;
@@ -164,21 +164,21 @@ export const LESSONS = [
   // ── Lesson 8: decisions that matter by the Act I boss (also shown to returning players) ──
   {
     key: 'cashout', late: true, need: ['ranks'], title: 'CASH OUT',
-    body: 'Use <b>CASH OUT</b> after two or more attacks ending on a basic. If no follow-up remains, it pays automatically. If Flow expires while a follow-up is available, the payout is forfeited.',
+    body: 'Two or more attacks ending on a basic earn <b>Cash Out</b> automatically, even if Flow expires. A single basic simply ends.',
     when: (c) => {
       if (c.phase !== 'ACTIVE' || c.executing || c.flowHeld() || c.flowLeft() >= 2.2) return null;
       const P = c.proj();
-      return P.last === 'basic' && c.finishable('cashout', P) ? { ui: 'cash' } : null;
+      return P.last === 'basic' && c.finishable('cashout', P) ? { ui: 'flow' } : null;
     },
   },
   {
     key: 'lateRelay', late: true, need: ['relay'], title: 'LITTLE FLOW LEFT',
-    body: 'A Relay now may not leave the next hero time for a basic attack and an arte. <b>FINISH</b> banks this Perfect — finishing early is often the right call.',
+    body: 'Flow is low. Let this Arte end as a <b>Perfect</b>, or Relay if you have time for the next hero to land an attack.',
     when: (c) => {
       if (c.phase !== 'ACTIVE' || c.flowHeld() || c.flowLeft() >= 1.6) return null;
       const P = c.proj();
       if (P.last !== 'arte' || P.lastCmd !== 'card' || !c.finishable('perfect', P)) return null;
-      return ['V', 'C', 'S'].some((id) => c.relayCheck(id).ok) ? { ui: 'cash' } : null;
+      return ['V', 'C', 'S'].some((id) => c.relayCheck(id).ok) ? { ui: 'flow' } : null;
     },
   },
   {
@@ -273,6 +273,7 @@ export function pickLesson(c, x) {
   const seen = (k) => (x.seen instanceof Set ? x.seen.has(k) : !!(x.seen && x.seen[k]));
   for (const L of LESSONS) {
     if (seen(L.key)) continue;
+    if (x.allowed && !x.allowed(L)) continue;
     if (L.late && x.tutorial) continue;
     if (L.need && !L.need.every(seen)) continue;
     const anchor = L.when(c, x);

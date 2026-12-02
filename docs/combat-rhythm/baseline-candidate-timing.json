@@ -1,0 +1,996 @@
+[
+  {
+    "label": "baseline",
+    "viewport": "1280x720",
+    "trace": [
+      {
+        "type": "baseline-started",
+        "wallMs": 0,
+        "gameMs": 200,
+        "atb": 0.68,
+        "hand": [
+          "c1",
+          "c4",
+          "c7",
+          "c9",
+          "c2",
+          "c10"
+        ]
+      },
+      {
+        "type": "prepared",
+        "wallMs": 619,
+        "gameMs": 817,
+        "atb": 0.756180588235294,
+        "hand": [
+          "c1",
+          "c4",
+          "c7",
+          "c9",
+          "c2",
+          "c10"
+        ]
+      },
+      {
+        "type": "commit",
+        "wallMs": 1604,
+        "gameMs": 1800,
+        "id": 1,
+        "uid": "c1",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "act",
+        "wallMs": 1607,
+        "gameMs": 1800,
+        "id": "scrapline",
+        "contact": 0.27,
+        "duration": 0.6,
+        "kind": "open",
+        "actor": "V",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "commit",
+        "wallMs": 1734,
+        "gameMs": 1933,
+        "id": 2,
+        "uid": "c4",
+        "roots": {
+          "V": 0.06317590746668085,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "commit",
+        "wallMs": 1873,
+        "gameMs": 2067,
+        "id": 3,
+        "uid": "c7",
+        "roots": {
+          "V": 0.6994628081762605,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execResolve",
+        "wallMs": 1880,
+        "gameMs": 2083,
+        "id": 1,
+        "roots": {
+          "V": 0.6964914380165288,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "hit",
+        "wallMs": 1882,
+        "gameMs": 2083,
+        "uid": "e1",
+        "roots": {
+          "V": 0.6964914380165288,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "draw",
+        "wallMs": 1883,
+        "gameMs": 2083,
+        "uid": "c3",
+        "roots": {
+          "V": 0.6964914380165288,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execEnd",
+        "wallMs": 2190,
+        "gameMs": 2400,
+        "id": 1,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "act",
+        "wallMs": 2190,
+        "gameMs": 2400,
+        "id": "rivet_jab",
+        "contact": 0.27,
+        "duration": 0.6,
+        "kind": "step",
+        "actor": "V",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execResolve",
+        "wallMs": 2470,
+        "gameMs": 2683,
+        "id": 2,
+        "roots": {
+          "V": 0.9976959999999997,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "hit",
+        "wallMs": 2470,
+        "gameMs": 2683,
+        "uid": "e1",
+        "roots": {
+          "V": 0.9976959999999997,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "draw",
+        "wallMs": 2470,
+        "gameMs": 2683,
+        "uid": "c5",
+        "roots": {
+          "V": 0.9976959999999997,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "enemyAct",
+        "wallMs": 2590,
+        "gameMs": 2800,
+        "id": "rush_hound",
+        "uid": "e1",
+        "kind": "atk",
+        "roots": {
+          "V": 0.8361983471074379,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "partyHit",
+        "wallMs": 2590,
+        "gameMs": 2800,
+        "actor": "V",
+        "roots": {
+          "V": 0.8361983471074379,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "commit",
+        "wallMs": 2674,
+        "gameMs": 2833,
+        "id": 4,
+        "uid": "c9",
+        "roots": {
+          "V": 0.820038214876033,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execEnd",
+        "wallMs": 2808,
+        "gameMs": 3017,
+        "id": 2,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "act",
+        "wallMs": 2808,
+        "gameMs": 3017,
+        "id": "piston_strike",
+        "contact": 0.27,
+        "duration": 0.6,
+        "kind": "step",
+        "actor": "V",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execResolve",
+        "wallMs": 3087,
+        "gameMs": 3300,
+        "id": 3,
+        "roots": {
+          "V": 0.9986574380165288,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "hit",
+        "wallMs": 3087,
+        "gameMs": 3300,
+        "uid": "e1",
+        "roots": {
+          "V": 0.9986574380165288,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "draw",
+        "wallMs": 3087,
+        "gameMs": 3300,
+        "uid": "c6",
+        "roots": {
+          "V": 0.9986574380165288,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execEnd",
+        "wallMs": 3404,
+        "gameMs": 3617,
+        "id": 3,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "act",
+        "wallMs": 3404,
+        "gameMs": 3617,
+        "id": "scrapfall",
+        "contact": 0.27,
+        "duration": 0.6,
+        "kind": "step",
+        "actor": "V",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execResolve",
+        "wallMs": 3687,
+        "gameMs": 3900,
+        "id": 4,
+        "roots": {
+          "V": 0.9976609586776862,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "hit",
+        "wallMs": 3687,
+        "gameMs": 3900,
+        "uid": "e1",
+        "roots": {
+          "V": 0.9976609586776862,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "hit",
+        "wallMs": 3690,
+        "gameMs": 3900,
+        "uid": "e1",
+        "roots": {
+          "V": 0.9976609586776862,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "draw",
+        "wallMs": 3690,
+        "gameMs": 3900,
+        "uid": "c8",
+        "roots": {
+          "V": 0.9976609586776862,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "arte-effect-landed",
+        "wallMs": 3838,
+        "gameMs": 4017,
+        "atb": 0.15028999999999992,
+        "hand": [
+          "c3",
+          "c5",
+          "c6",
+          "c8",
+          "c2",
+          "c10"
+        ]
+      },
+      {
+        "type": "execEnd",
+        "wallMs": 4007,
+        "gameMs": 4217,
+        "id": 4,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "enemyAct",
+        "wallMs": 4110,
+        "gameMs": 4316,
+        "id": "wire_jammer",
+        "uid": "e2",
+        "kind": "lock",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "partyHit",
+        "wallMs": 4111,
+        "gameMs": 4316,
+        "actor": "S",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "commit",
+        "wallMs": 4332,
+        "gameMs": 4533,
+        "id": 5,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "relayStart",
+        "wallMs": 4332,
+        "gameMs": 4533,
+        "contact": 0.25,
+        "duration": 0.5,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "commit",
+        "wallMs": 4403,
+        "gameMs": 4600,
+        "id": 6,
+        "uid": "c2",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execResolve",
+        "wallMs": 4574,
+        "gameMs": 4783,
+        "id": 5,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "relay",
+        "wallMs": 4574,
+        "gameMs": 4783,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execEnd",
+        "wallMs": 4820,
+        "gameMs": 5033,
+        "id": 5,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "act",
+        "wallMs": 4820,
+        "gameMs": 5033,
+        "id": "scrapline_b",
+        "contact": 0.38,
+        "duration": 0.6,
+        "kind": "open",
+        "actor": "C",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execResolve",
+        "wallMs": 5204,
+        "gameMs": 5416,
+        "id": 6,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "hit",
+        "wallMs": 5204,
+        "gameMs": 5416,
+        "uid": "e1",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "draw",
+        "wallMs": 5204,
+        "gameMs": 5416,
+        "uid": "c11",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      }
+    ]
+  },
+  {
+    "label": "candidate",
+    "viewport": "1280x720",
+    "trace": [
+      {
+        "type": "candidate-started",
+        "wallMs": 0,
+        "gameMs": 0,
+        "atb": 0.68,
+        "hand": [
+          "c1",
+          "c4",
+          "c7",
+          "c9",
+          "c2",
+          "c10"
+        ],
+        "opening": true,
+        "aftermath": 0
+      },
+      {
+        "type": "prepared",
+        "wallMs": 603,
+        "gameMs": 0,
+        "atb": 0.68,
+        "hand": [
+          "c1",
+          "c4",
+          "c7",
+          "c9",
+          "c2",
+          "c10"
+        ],
+        "opening": true,
+        "aftermath": 0
+      },
+      {
+        "type": "commit",
+        "wallMs": 1087,
+        "gameMs": 0,
+        "id": 1,
+        "uid": "c1",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "act",
+        "wallMs": 1088,
+        "gameMs": 0,
+        "id": "scrapline",
+        "contact": 0.29,
+        "duration": 0.88,
+        "kind": "open",
+        "actor": "V",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "commit",
+        "wallMs": 1251,
+        "gameMs": 150,
+        "id": 2,
+        "uid": "c4",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "commit",
+        "wallMs": 1349,
+        "gameMs": 250,
+        "id": 3,
+        "uid": "c7",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execResolve",
+        "wallMs": 1388,
+        "gameMs": 283,
+        "id": 1,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "hit",
+        "wallMs": 1393,
+        "gameMs": 283,
+        "uid": "e1",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "draw",
+        "wallMs": 1394,
+        "gameMs": 283,
+        "uid": "c3",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execEnd",
+        "wallMs": 1955,
+        "gameMs": 600,
+        "id": 1,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "act",
+        "wallMs": 1955,
+        "gameMs": 600,
+        "id": "rivet_jab",
+        "contact": 0.35,
+        "duration": 1.02,
+        "kind": "step",
+        "actor": "V",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execResolve",
+        "wallMs": 2351,
+        "gameMs": 883,
+        "id": 2,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "hit",
+        "wallMs": 2351,
+        "gameMs": 883,
+        "uid": "e1",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "draw",
+        "wallMs": 2351,
+        "gameMs": 883,
+        "uid": "c5",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "commit",
+        "wallMs": 2420,
+        "gameMs": 950,
+        "id": 4,
+        "uid": "c9",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execEnd",
+        "wallMs": 2990,
+        "gameMs": 1200,
+        "id": 2,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "act",
+        "wallMs": 2990,
+        "gameMs": 1200,
+        "id": "piston_strike",
+        "contact": 0.42,
+        "duration": 1.14,
+        "kind": "step",
+        "actor": "V",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execResolve",
+        "wallMs": 3445,
+        "gameMs": 1483,
+        "id": 3,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "hit",
+        "wallMs": 3445,
+        "gameMs": 1483,
+        "uid": "e1",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "draw",
+        "wallMs": 3445,
+        "gameMs": 1483,
+        "uid": "c6",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execEnd",
+        "wallMs": 4155,
+        "gameMs": 1800,
+        "id": 3,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "act",
+        "wallMs": 4155,
+        "gameMs": 1800,
+        "id": "scrapfall",
+        "contact": 0.46,
+        "duration": 1.8,
+        "kind": "step",
+        "actor": "V",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execResolve",
+        "wallMs": 4642,
+        "gameMs": 2083,
+        "id": 4,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "hit",
+        "wallMs": 4642,
+        "gameMs": 2083,
+        "uid": "e1",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "hit",
+        "wallMs": 4643,
+        "gameMs": 2083,
+        "uid": "e1",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "draw",
+        "wallMs": 4643,
+        "gameMs": 2083,
+        "uid": "c8",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "arte-effect-landed",
+        "wallMs": 4670,
+        "gameMs": 2083,
+        "atb": 0.9373529411764725,
+        "hand": [
+          "c3",
+          "c5",
+          "c6",
+          "c8",
+          "c2",
+          "c10"
+        ],
+        "opening": false,
+        "aftermath": 0
+      },
+      {
+        "type": "commit",
+        "wallMs": 5037,
+        "gameMs": 2400,
+        "id": 5,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "commit",
+        "wallMs": 5135,
+        "gameMs": 2400,
+        "id": 6,
+        "uid": "c2",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execEnd",
+        "wallMs": 5973,
+        "gameMs": 2400,
+        "id": 4,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "relayStart",
+        "wallMs": 5973,
+        "gameMs": 2400,
+        "contact": 0.34,
+        "duration": 1,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "enemyAct",
+        "wallMs": 6273,
+        "gameMs": 2600,
+        "id": "rush_hound",
+        "uid": "e1",
+        "kind": "atk",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "partyHit",
+        "wallMs": 6273,
+        "gameMs": 2600,
+        "actor": "V",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execResolve",
+        "wallMs": 6325,
+        "gameMs": 2650,
+        "id": 5,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "relay",
+        "wallMs": 6325,
+        "gameMs": 2650,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execEnd",
+        "wallMs": 7002,
+        "gameMs": 2900,
+        "id": 5,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "act",
+        "wallMs": 7002,
+        "gameMs": 2900,
+        "id": "scrapline_b",
+        "contact": 0.38,
+        "duration": 0.88,
+        "kind": "open",
+        "actor": "C",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "execResolve",
+        "wallMs": 7371,
+        "gameMs": 3283,
+        "id": 6,
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "hit",
+        "wallMs": 7372,
+        "gameMs": 3283,
+        "uid": "e1",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      },
+      {
+        "type": "draw",
+        "wallMs": 7372,
+        "gameMs": 3283,
+        "uid": "c11",
+        "roots": {
+          "V": 0,
+          "C": 0,
+          "S": 0
+        }
+      }
+    ]
+  }
+]

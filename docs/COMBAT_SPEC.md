@@ -7,12 +7,23 @@ Contents: 1 Goals · 2 Regression requirements · 3 Entities · 4 Party and shar
 
 ---
 
+## Combat rhythm 0.2.22
+
+This section supersedes the earlier ending, timing and encounter-entry descriptions. See the [0.2.22 implementation and verification report](COMBAT_RHYTHM.md).
+
+- An ordinary encounter opens with protected preparation. Inspect intentions, choose a hero or target, Churn or stash cards. The first valid card starts active combat, and the first offensive card opens Flow. Opening preparation grants no time-based reaction, status expiration or resource regeneration.
+- After all committed actions settle, an exhausted chain or expired Flow earns its normal ending from executed attacks. One basic ends as a single, two or more attacks ending on a basic earn Cash Out, and a final Arte earns Perfect. Space, its configured binding or the compact touch control may request the same ending early. Long Fuse rescues the first actual timeout in a combo by up to 1.5 seconds within the existing Flow cap. No extra time is granted on an exhausted chain.
+- Existing mechanical action cost and contact offsets remain the gameplay reference. A fixed 60 Hz simulation advances mechanical time during the original action interval. Protected wind-up and tails add wall-clock animation time around that interval. Basic clips target 0.88 / 1.02 / 1.14 seconds by rank, Artes 1.8 / 2.4 / 3.2 and Relay 1.0. The played slot refills at actual contact while follow-through and queueing continue.
+- A finished multi-card combo grants 2.4 seconds of protected preparation and a lone basic grants 1.1 seconds. A legal card from a Ready hero can interrupt the wait. Recovery and the original mechanical breather resume if nobody acts. Enemy ATB, timed statuses, Locks and Churn do not advance during the added protected intervals.
+- Enemy wind-up follows the existing intent and ATB. The impact event and its mechanical effects share the same scheduler step. Enemy choreography does not grant another reaction window or apply extra damage. Desktop Churn is right-click and Reserve is middle-click or a configurable key. Touch gestures remain available.
+- Continuing an unfinished fight loads the encounter-start checkpoint, waits for explicit readiness and runs a protected three-second countdown. Saving or closing does not serialize the exact mid-battle hand, HP or combo. The countdown is omitted for ordinary encounters and map resumes.
+
 ## Combat and PC beta 0.2.20
 
 This section supersedes the older combat rules below where behavior changed. See the [0.2.20 notes](RELEASE_NOTES.md) for the corresponding interface changes.
 
 - Invalid card attempts leave the scheduler and resources unchanged. The hand and Reserve use the same legality rules as the command queue.
-- After all committed chain actions resolve and their slots refill, a chain continues only if the player can play an offensive card, use a legal rewind that enables one, or Relay to a Ready unused hero with a legal basic opener. A single basic closes with Recovery, a multi-card basic ending pays Cash Out, and an Arte ending earns Perfect. Players can still voluntarily finish. Flow expiration forfeits a basic payout unless Long Fuse applies, and never drains Momentum.
+- After all committed chain actions resolve and their slots refill, a chain continues only if the player can play an offensive card, use a legal rewind that enables one, or Relay to a Ready unused hero with a legal basic opener. A single basic closes with Recovery, a multi-card basic ending pays Cash Out, and an Arte ending earns Perfect. The 0.2.22 section describes the current Flow timeout and optional early ending.
 - Churn retains charges, regeneration, free Glitch removal and prepared replacements. Locked cards can be Churned. Churn neither spends Flow nor advances enemies. The first charge spent each battle is refunded by Oiled Bearings.
 - Cash Out damage uses the executed sequence and card-specific bonuses. Ordinary payouts grant no Guard and receive no unused-Flow bonus. Quick Settlement uses at least three executed attacks, a Cross and Cash Out.
 - Enemy hand interference consists of temporary Lock, suit-only Scramble and Glitch. Bosses use their own phase patterns. The three deliberate preparation plans remain, including Scout Report with a delayed first action and opening Exposed.

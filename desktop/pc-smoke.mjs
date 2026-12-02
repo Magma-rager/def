@@ -26,7 +26,7 @@ try {
   await p.screenshot({ path: path.join(out, 'startup.png') });
   if (await skipIntro.isVisible()) await p.keyboard.press('Escape');
   await p.locator('.startup-brand').waitFor({ state: 'detached' });
-  const entry = p.getByRole('button', { name: 'Press any key', exact: true });
+  const entry = p.getByRole('button', { name: 'Press Start', exact: true });
   await entry.waitFor();
   assert.equal(await p.locator('.title-menu').isVisible(), false);
   await p.keyboard.press('KeyA');
@@ -80,15 +80,15 @@ try {
   await p.waitForFunction(() => window.__sb.desktopInactive === false, null, { timeout: 6000 });
   const starter = () => p.evaluate(() => window.__sb.battle.combat.starter());
   await p.keyboard.press('KeyZ'); assert.equal(await starter(), 'C');
-  const firstSlot = p.locator('.battle .hand .slot').filter({ has: p.locator('.hand-store:not([disabled])') }).first();
-  const reserveDoesNotCoverRank = await firstSlot.evaluate((slot) => {
-    const store = slot.querySelector('.hand-store').getBoundingClientRect();
-    const rank = slot.querySelector('.card .rank').getBoundingClientRect();
-    return store.top >= rank.bottom || store.left >= rank.right;
-  });
-  assert.equal(reserveDoesNotCoverRank, true);
-  await firstSlot.locator('.hand-store').click();
+  const firstSlot = p.locator('.battle .hand .slot').filter({ has: p.locator('.card:not(.leaving)') }).first();
+  assert.equal(await p.locator('.hand-store, .ctl.cash').count(), 0);
+  const toStore = await firstSlot.locator('.card:not(.leaving)').boundingBox();
+  await p.mouse.click(toStore.x + toStore.width / 2, toStore.y + toStore.height / 2, { button: 'middle' });
   assert.equal(await p.evaluate(() => window.__sb.battle.combat.reserve.length), 1);
+  assert.deepEqual(await p.evaluate(() => {
+    const c = window.__sb.battle.combat;
+    return [c.t, c.stats.churns, c.queue.length];
+  }), [0, 0, 0]);
   const churnCount = () => p.evaluate(() => window.__sb.battle.combat.stats.churns);
   const preChurn = await churnCount();
   const card = firstSlot.locator('.card:not(.leaving)').first();
@@ -101,7 +101,7 @@ try {
   await p.locator('.enemy-detail').waitFor();
   await p.keyboard.press('KeyE'); assert.equal(await starter(), 'C');
   await p.locator('.enemy-detail .btn.primary').click();
-  step('Remapped hero selection, modal shortcut guard, dedicated Reserve and direct right-click Churn');
+  step('Remapped hero selection, modal shortcut guard, middle-click Reserve and right-click Churn');
   // Fixture opens all four Reserve slots and fills them with actual card instances for each direct-key check.
   for (const [i, key] of [[2, 'Digit9'], [3, 'Digit0']]) {
     const uid = await p.evaluate((i) => {
@@ -135,6 +135,29 @@ try {
   assert.equal(await p.evaluate(() => window.__sb.paused), true);
   step('Native minimize freezes combat and restore requires explicit resume');
   await byText(p, 'Resume').click();
+  await p.reload();
+  await enterMenu(p);
+  await byText(p, 'Continue').click();
+  const ready = byText(p, 'Ready to fight');
+  await ready.waitFor();
+  await p.waitForFunction(() => !window.__sb.desktopInactive);
+  await ready.click();
+  const countdownState = () => p.evaluate(() => {
+    const b = window.__sb.battle;
+    return [b.resumeStage, b.countdown, b.combat.t, b.combat.stats.cardsPlayed];
+  });
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize());
+  await p.waitForFunction(() => window.__sb.desktopInactive);
+  const frozen = await countdownState();
+  assert.equal(frozen[0], 'countdown');
+  await p.waitForTimeout(500);
+  assert.deepEqual(await countdownState(), frozen);
+  await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.restore(); win.focus(); });
+  await p.waitForFunction(() => !window.__sb.desktopInactive);
+  await byText(p, 'Resume').click();
+  await p.locator('.battle-phase[data-stage="fight"]').waitFor();
+  assert.equal((await countdownState())[3], 0);
+  step('Restoring an encounter starts a protected countdown that pauses across native minimize');
   for (const [width,height,scale] of [[1280,720,1],[1366,768,1],[1920,1080,1],[2560,1440,1],[3440,1440,1],[1366,768,2]]) {
     const cdp = await p.context().newCDPSession(p);
     await cdp.send('Emulation.setDeviceMetricsOverride',{ width,height,deviceScaleFactor:scale,mobile:false });
