@@ -1,0 +1,327 @@
+{
+  "label": "G-campaign-ru-844",
+  "results": [
+    {
+      "step": "offline-start",
+      "name": "The packaged title starts from its offline cache",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "start",
+      "name": "Campaign began with the selected single relic and standard resources",
+      "ok": true,
+      "detail": "{\"relics\":[\"beta_badge\"],\"hp\":130,\"scrap\":80,\"seed\":87730088}"
+    },
+    {
+      "step": "save-1",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "save-2",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "save-3",
+      "name": "Continue restores the ordinary checkpoint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 53,
+      "name": "A three-Act run is finished through the interface (victory recorded)",
+      "ok": true,
+      "detail": "acts 1,2,3, bosses scrap_tyrant, protocol_auditor, the_corruptor, battles 31, recorded victory, act 3, bosses scrap_tyrant/protocol_auditor/the_corruptor"
+    },
+    {
+      "step": 54,
+      "name": "The ending is shown",
+      "ok": true,
+      "detail": "dialog,map,battle,reward,treasure,rest,bossprep,mutation,event,surgery,shop,credits"
+    },
+    {
+      "step": 55,
+      "name": "The credits roll",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 56,
+      "name": "The results screen is reached",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 57,
+      "name": "Run statistics are shown and match the recorded run (score, floors, deck, combos)",
+      "ok": true,
+      "detail": "ЯДРО СТАБИЛИЗИРОВАНООчки: 1520Достигнут акт3Этажи27Боссов поверженоЛомовой тиран, Аудитор протокола, ИскажательЭлитные бои0БилдДвигатель ЗаменРазмер колоды31Комбо104Безупречные61Выплаты31Добивания39Дл"
+    },
+    {
+      "step": "record",
+      "name": "One new campaign is recorded and permanent progress is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 58,
+      "name": "The Museum opens (from the results screen)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 59,
+      "name": "Card/relic discoveries and the EX Combo Journal are recorded",
+      "ok": true,
+      "detail": "12 recipes found"
+    },
+    {
+      "step": 60,
+      "name": "A subsequent run begins with an earned relic and standard resources",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 61,
+      "name": "Persistent unlocks carry over",
+      "ok": true,
+      "detail": "beta_badge,stopwatch_gear,echo_splice,ladder_rungs,twin_dials,tower_plate,riveted_ledger,breach_clamp"
+    },
+    {
+      "step": 62,
+      "name": "The previous run was recorded correctly (still the latest record after the new run began)",
+      "ok": true,
+      "detail": "runs recorded 1; latest victory score 1520"
+    },
+    {
+      "step": "offline-end",
+      "name": "The entire campaign and subsequent start remained offline",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": "—",
+      "name": "No page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "seen": {
+    "acts": [
+      1,
+      2,
+      3
+    ],
+    "bosses": [
+      "scrap_tyrant",
+      "protocol_auditor",
+      "the_corruptor"
+    ],
+    "screens": [
+      "dialog",
+      "map",
+      "battle",
+      "reward",
+      "treasure",
+      "rest",
+      "bossprep",
+      "mutation",
+      "event",
+      "surgery",
+      "shop",
+      "credits"
+    ],
+    "enemies": [
+      "rush_hound",
+      "wire_jammer",
+      "interference_mite",
+      "churn_snare",
+      "iron_maw",
+      "scrap_tyrant",
+      "suit_scrambler",
+      "needle_wing",
+      "signal_hound",
+      "phase_lantern",
+      "bulwark_signal",
+      "protocol_auditor",
+      "scrap_overseer",
+      "predator_needle",
+      "the_corruptor"
+    ],
+    "acquisitions": [
+      "junkstorm",
+      "recycler",
+      "quickdraw",
+      "ratchet_burst",
+      "step_up",
+      "shuffle_step",
+      "downshift",
+      "junk_toss",
+      "pressure_valve",
+      "relay_baton",
+      "scrap_feed",
+      "index_slug",
+      "overpressure"
+    ]
+  },
+  "progress": [
+    {
+      "atSeconds": 12,
+      "screen": "dialog",
+      "state": {
+        "act": 1,
+        "floors": 0,
+        "battles": 0,
+        "hp": 130,
+        "pending": "story",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 93,
+      "screen": "battle",
+      "state": {
+        "act": 1,
+        "floors": 4,
+        "battles": 3,
+        "hp": 124,
+        "pending": "battle",
+        "t": 1,
+        "phase": "END"
+      }
+    },
+    {
+      "atSeconds": 161,
+      "screen": "reward",
+      "state": {
+        "act": 1,
+        "floors": 7,
+        "battles": 6,
+        "hp": 120,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 270,
+      "screen": "battle",
+      "state": {
+        "act": 1,
+        "floors": 9,
+        "battles": 6,
+        "hp": 130,
+        "pending": "battle",
+        "t": 8,
+        "phase": "END"
+      }
+    },
+    {
+      "atSeconds": 341,
+      "screen": "battle",
+      "state": {
+        "act": 2,
+        "floors": 12,
+        "battles": 8,
+        "hp": 122,
+        "pending": "battle",
+        "t": 2,
+        "phase": "END"
+      }
+    },
+    {
+      "atSeconds": 437,
+      "screen": "reward",
+      "state": {
+        "act": 2,
+        "floors": 15,
+        "battles": 11,
+        "hp": 102,
+        "pending": "reward",
+        "t": null,
+        "phase": null
+      }
+    },
+    {
+      "atSeconds": 580,
+      "screen": "battle",
+      "state": {
+        "act": 2,
+        "floors": 18,
+        "battles": 11,
+        "hp": 130,
+        "pending": "battle",
+        "t": 10,
+        "phase": "END"
+      }
+    },
+    {
+      "atSeconds": 649,
+      "screen": "battle",
+      "state": {
+        "act": 3,
+        "floors": 19,
+        "battles": 12,
+        "hp": 130,
+        "pending": "battle",
+        "t": 4,
+        "phase": "END"
+      }
+    },
+    {
+      "atSeconds": 745,
+      "screen": "battle",
+      "state": {
+        "act": 3,
+        "floors": 21,
+        "battles": 14,
+        "hp": 108,
+        "pending": "battle",
+        "t": 3,
+        "phase": "END"
+      }
+    },
+    {
+      "atSeconds": 811,
+      "screen": "battle",
+      "state": {
+        "act": 3,
+        "floors": 24,
+        "battles": 15,
+        "hp": 130,
+        "pending": "battle",
+        "t": 4,
+        "phase": "END"
+      }
+    },
+    {
+      "atSeconds": 1076,
+      "screen": "battle",
+      "state": {
+        "act": 3,
+        "floors": 27,
+        "battles": 17,
+        "hp": 106,
+        "pending": "battle",
+        "t": 15,
+        "phase": "END"
+      }
+    }
+  ],
+  "recoveries": [],
+  "seed": 87730088,
+  "starter": "beta_badge",
+  "offline": true,
+  "reloadedActs": [
+    1,
+    2,
+    3
+  ],
+  "disposition": "completed_without_nudge",
+  "errors": []
+}

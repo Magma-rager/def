@@ -1,0 +1,94 @@
+[
+  {
+    "mode": "final-notice",
+    "root": 1,
+    "clip": "verdict",
+    "scheduled": {
+      "impact": 0.81,
+      "duration": 3.2
+    },
+    "executed": 2,
+    "zones": {
+      "ok": true
+    }
+  },
+  {
+    "mode": "final-notice",
+    "grade": "perfect",
+    "protected": 2.4,
+    "t": 1.2000000000000006,
+    "ending": {
+      "ex": [],
+      "type": "perfect",
+      "len": 2,
+      "relays": 0,
+      "crosses": 1,
+      "steps": 0,
+      "damage": 33,
+      "openerSuit": "A",
+      "openerStrength": 1,
+      "closerId": "final_notice",
+      "owners": 1,
+      "heroes": [
+        "V"
+      ],
+      "segments": [
+        {
+          "hero": "V",
+          "cards": 2,
+          "basics": 1,
+          "artes": 1
+        }
+      ],
+      "artes": 1,
+      "duration": 1.2000000000000006,
+      "churned": false,
+      "maxRank": 6,
+      "strongest": 28
+    },
+    "recap": "FINISHER2 cards · 33 dmg+2 Momentum"
+  },
+  {
+    "mode": "cashout",
+    "grade": "cashout",
+    "protected": 2.4,
+    "t": 1.2000000000000006,
+    "ending": {
+      "ex": [],
+      "type": "cashout",
+      "len": 2,
+      "relays": 0,
+      "crosses": 0,
+      "steps": 0,
+      "damage": 28,
+      "openerSuit": "A",
+      "openerStrength": 1,
+      "closerId": null,
+      "owners": 1,
+      "heroes": [
+        "V"
+      ],
+      "segments": [
+        {
+          "hero": "V",
+          "cards": 2,
+          "basics": 2,
+          "artes": 0
+        }
+      ],
+      "artes": 0,
+      "duration": 1.2000000000000006,
+      "churned": false,
+      "maxRank": 3,
+      "strongest": 10
+    },
+    "recap": "ВЫПЛАТА2 карты · урон 28"
+  },
+  {
+    "mode": "tutorial",
+    "t": 0,
+    "paused": true,
+    "intro": "attack",
+    "tut": {}
+  }
+]

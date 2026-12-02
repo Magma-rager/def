@@ -365,7 +365,7 @@ const plan = await p.evaluate(() => {
 });
 if (plan) await tapHero(plan.x);
 await tapCard(await legal('basic'));
-await wait(80);
+if (!shown('relay')) await waitLesson('relay', 2400);
 s = await S();
 const rl = shown('relay');
 const relayTo = await p.evaluate((pref) => { const c = window.__sb.battle.combat; const ok = (h) => c.relayCheck(h).ok && [...c.hand, ...c.reserve].some((u) => u && c.def(u).category === 'arte' && c.def(u).owner === h); return ok(pref) ? pref : ['V', 'C', 'S'].find(ok) || ['V', 'C', 'S'].find((h) => c.relayCheck(h).ok) || pref; }, plan ? plan.y : 'S');
@@ -434,11 +434,12 @@ for (let i = 0; i < 1500; i++) {
   if (!s || s.ended) break;
   zonesOk = zonesOk && s.zones;
   if (s.lesson) { await dismissLesson(s); continue; }
+  await noteTip(s);
   const a = await uiDecision(p, 'regular');
   await uiPerform(p, a, { touch: true });
   await wait(120);
 }
-await wait(2500);
+if ((await S())?.ended) await p.waitForFunction(() => !window.__sb.battle, null, { timeout: 8000 });
 const tutLessons = lessonLog.filter((x) => x.battle === 1).map((x) => x.key);
 const rsv = shown('reserve');
 check(18, 'Reserve, when introduced: swipe up keeps a card for later', rsv ? stored && stored.ok : true, rsv ? `${stored ? stored.card : '?'} stored after the lesson (stashes before it: ${rsv.stashes})` : 'its moment did not come in the first battle (it comes in a later one)');
