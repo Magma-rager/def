@@ -1,8 +1,7 @@
-// Offline cache for SIGNAL//BREAK. Installed on the first online launch; afterwards the game
-// starts from the cache, with or without a connection. A new build installs in the background
-// and is used from the next launch.
-const BUILD = '08e475a5f1cd';
-const PAGE_HASH = '72fdd34bfc206fd3bff430c0d4060b9155544b7236e5fc28b5fb991cedd261f3';
+// Online launches read the published page. Offline launches use the last verified cache.
+// Installation still checks the page hash before replacing that cache.
+const BUILD = '013cfde083e2';
+const PAGE_HASH = 'e026ddc3651f1a4a4468ac7d66199f1d4d77ed7becebd292d8c309eabe982dc2';
 const LICENSE_HASH = '46310543d19dc8fdff5da20fc17365af635f64aeceeb94695a93e9d7d7506c9d';
 const PREFIX = 'signalbreak:' + self.registration.scope + ':';
 const CACHE = PREFIX + BUILD;
@@ -41,11 +40,17 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  // the game page under any of its addresses (folder, index.html, with a query string); other
-  // files in the folder (downloads, the iOS project) go to the network
-  const page = req.url.split(/[?#]/)[0];
-  if (req.mode === 'navigate' && (page === self.registration.scope || page === self.registration.scope + 'index.html')) {
-    e.respondWith(caches.open(CACHE).then((c) => c.match('./index.html')).then((hit) => hit || fetch(req)));
+  const page = new URL(req.url);
+  page.search = '';
+  page.hash = '';
+  const scope = self.registration.scope;
+  if (req.mode === 'navigate' && [scope, scope + 'index.html', scope + 'play.html'].includes(page.href)) {
+    e.respondWith((async () => {
+      const online = await fetch(req, { cache: 'no-store' }).catch(() => null);
+      if (online?.ok) return online;
+      const cache = await caches.open(CACHE);
+      return await cache.match('./index.html') || online || Response.error();
+    })());
     return;
   }
   e.respondWith(caches.open(CACHE).then((c) => c.match(req, { ignoreSearch: true })).then((hit) => hit || fetch(req)));
