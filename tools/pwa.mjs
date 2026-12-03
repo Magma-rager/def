@@ -180,6 +180,7 @@ check('Nothing was requested from the network while offline', requests.length ==
 await ctx.setOffline(false);
 const page = path.join(dist, 'index.html');
 const sw = path.join(dist, 'sw.js');
+const previousWorker = fs.readFileSync(sw, 'utf8');
 const exactUpgrade = !!process.env.PWA_FROM;
 const nextPage = exactUpgrade ? fs.readFileSync('dist/index.html','utf8') :
   fs.readFileSync(page, 'utf8').replace('<div id="app"></div>', '<div id="app"></div><!--next-build-->');
@@ -208,13 +209,29 @@ check('Interrupted update: the old build still launches offline with the save',
   !await isNext() && await p.evaluate(() => window.__sb?.hasSave()));
 await p.close();
 
-// 4. Publish the matching files. A fresh worker byte also makes browsers retry the failed install.
+// 4. Publish the page and its mirror entry while the previous worker is still served.
 await ctx.setOffline(false);
+fs.writeFileSync(sw, previousWorker);
 if (exactUpgrade) {
   for (const asset of ['index.html','manifest.webmanifest','icon.svg','icon-180.png','icon-192.png','icon-512.png','FONT-LICENSES.txt']) {
     if (fs.existsSync(`dist/${asset}`)) fs.copyFileSync(`dist/${asset}`,path.join(dist,asset));
   }
 } else fs.writeFileSync(page,nextPage);
+fs.writeFileSync(path.join(dist, 'play.html'), nextPage);
+p = await open(`${HOST}${BASE}`);
+const rootWasCurrent = await isNext();
+await p.close();
+if (process.env.PWA_EXPECT_LEGACY_CACHE === '1') {
+  check('Regression reproduced: an older worker still serves the old root after the new upload', !rootWasCurrent);
+} else if (!exactUpgrade) {
+  check('Online root shows the new page on the first launch with an older installed build', rootWasCurrent);
+}
+p = await open(`${HOST}${BASE}play.html`);
+check('The mirror play link opens the new build and sees the same save before a worker update', await isNext() &&
+  await p.evaluate(() => window.__sb.hasSave() && window.__sb.meta.progress.earned.victory));
+await p.close();
+
+// Publish the matching worker. A fresh worker byte also makes browsers retry the failed install.
 fs.writeFileSync(sw,nextWorker+'\n// complete publication\n');
 p = await open(`${HOST}${BASE}index.html`);
 const firstNext = await isNext();
@@ -236,12 +253,27 @@ check('Update: the new build replaces its cache and preserves other scopes',
 p = await open(`${HOST}${BASE}index.html`);
 const secondNext = await isNext();
 await p.close();
-check('Update: the next launch runs the new build', !firstNext && secondNext, `launch 1: ${firstNext ? 'new' : 'old'}, launch 2: ${secondNext ? 'new' : 'old'}`);
+check('Update: the next launch runs the new build', secondNext, `launch 1: ${firstNext ? 'new' : 'old'}, launch 2: ${secondNext ? 'new' : 'old'}`);
 await stop();
 await ctx.setOffline(true);
 p = await open(`${HOST}${BASE}`);
 check('Update: the new build starts offline with the same active save and unlock', await isNext() &&
   await p.evaluate(() => window.__sb?.hasSave() && window.__sb.meta.progress.earned.victory));
+await p.close();
+p = await open(`${HOST}${BASE}play.html`);
+check('The mirror play link also works offline after the update', await isNext() && await p.evaluate(() => window.__sb.hasSave()));
+await p.close();
+
+// Leave the worker and its verified cache in place while the next self-contained page goes live.
+await ctx.setOffline(false);
+const futureMarker = '<!--future-web-build-->';
+fs.writeFileSync(page, nextPage.replace('<div id="app"></div>', `${futureMarker}<div id="app"></div>`));
+await start();
+p = await open(`${HOST}${BASE}index.html`);
+check('A subsequent online update uses the current page before replacing the worker cache',
+  await p.evaluate((m) => document.documentElement.outerHTML.includes(m), futureMarker));
+await p.close();
+await stop();
 
 const pageErrors = await Promise.all(errors);
 await b.close();

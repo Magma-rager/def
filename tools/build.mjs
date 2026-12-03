@@ -108,9 +108,8 @@ const hash = createHash('sha256').update(full);
 for (const f of WEB) hash.update(fs.readFileSync(output(f)));
 const version = hash.digest('hex').slice(0, 12);
 const pageHash = createHash('sha256').update(full).digest('hex');
-fs.writeFileSync(output('sw.js'), `// Offline cache for SIGNAL//BREAK. Installed on the first online launch; afterwards the game
-// starts from the cache, with or without a connection. A new build installs in the background
-// and is used from the next launch.
+fs.writeFileSync(output('sw.js'), `// Online launches read the published page. Offline launches use the last verified cache.
+// Installation still checks the page hash before replacing that cache.
 const BUILD = '${version}';
 const PAGE_HASH = '${pageHash}';
 const LICENSE_HASH = '${createHash('sha256').update(notices).digest('hex')}';
@@ -151,11 +150,17 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  // the game page under any of its addresses (folder, index.html, with a query string); other
-  // files in the folder (downloads, the iOS project) go to the network
-  const page = req.url.split(/[?#]/)[0];
-  if (req.mode === 'navigate' && (page === self.registration.scope || page === self.registration.scope + 'index.html')) {
-    e.respondWith(caches.open(CACHE).then((c) => c.match('./index.html')).then((hit) => hit || fetch(req)));
+  const page = new URL(req.url);
+  page.search = '';
+  page.hash = '';
+  const scope = self.registration.scope;
+  if (req.mode === 'navigate' && [scope, scope + 'index.html', scope + 'play.html'].includes(page.href)) {
+    e.respondWith((async () => {
+      const online = await fetch(req, { cache: 'no-store' }).catch(() => null);
+      if (online?.ok) return online;
+      const cache = await caches.open(CACHE);
+      return await cache.match('./index.html') || online || Response.error();
+    })());
     return;
   }
   e.respondWith(caches.open(CACHE).then((c) => c.match(req, { ignoreSearch: true })).then((hit) => hit || fetch(req)));

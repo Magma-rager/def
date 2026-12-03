@@ -10,17 +10,17 @@ Granraku, a cynical trash-game hunter, enters a malfunctioning experimental card
 
 - **Built game:** `dist/index.html` is self-contained (one HTML file with inline JS/CSS). Serve the `dist/` folder over HTTP to enable the offline service worker (`npm run serve` serves the repo root; `node tools/serve.mjs dist 8124` serves the build).
 - **Development:** `npm run serve`, then open `http://localhost:8123/index.html`. This runs the ES-module sources directly; there is no build step for development.
-- **Build:** `npm ci && npm run build` writes `dist/index.html` (full PWA document), `dist/artifact.html` (page fragment for embedded hosting), `dist/sw.js`, the manifest and the icons. The [development mirror](https://signalbreak-game.website.yandexcloud.net/) serves the stamped beta candidate.
+- **Build:** `npm ci && npm run build` writes `dist/index.html` (full PWA document), `dist/artifact.html` (page fragment for embedded hosting), `dist/sw.js`, the manifest and the icons. The [development mirror](https://signalbreak-game.website.yandexcloud.net/play.html) serves the stamped beta candidate.
 - **Tests:** `npm test` runs the engine, run-layer, systems and archetype tests (Node built-in test runner).
 
 ### iPhone / iPad web app (no App Store)
 
 The package includes the metadata for Safari Home Screen installation. Physical installation and relaunch are device acceptance checks.
 
-1. Open the [development mirror](https://signalbreak-game.website.yandexcloud.net/) in Safari and check the build stamp under the title menu.
+1. Open the [development mirror](https://signalbreak-game.website.yandexcloud.net/play.html) in Safari and check the build stamp under the title menu.
 2. Share → **Add to Home Screen** (on iOS 26, keep **Open as Web App** on) → Add.
 3. Open it once from the home screen while online and wait for **Available offline** under the title menu (a few seconds).
-4. From then on it starts without a connection. New builds download in the background when online and are used from the next launch.
+4. From then on it starts without a connection. While online, each launch requests the current build. Offline, the app uses the last fully cached build.
 
 The home-screen app keeps its own saves, separate from Safari's. On a phone held upright the game asks to be turned sideways.
 
